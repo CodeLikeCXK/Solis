@@ -254,10 +254,7 @@ void Scene::loadFile(const eastl::string &filename)
 	}
 
 	if (Camera *camera = Renderer::getCamera())
-	{
 		ReflectionYaml::readFields(root["Camera"], Reflected<Camera>::getInfo(), camera);
-		camera->updateMatrices();
-	}
 
 	gRenderSettings = RenderSettings();
 	ReflectionYaml::readFields(root["Settings"]["Render"], Reflected<RenderSettings>::getInfo(), &gRenderSettings);

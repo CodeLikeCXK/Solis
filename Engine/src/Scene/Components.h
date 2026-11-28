@@ -155,6 +155,8 @@ struct MeshRendererComponent
 	Material *getMaterial(int index);
 	void setMaterial(int index, Ref<Material> material);
 	void setFromMeshNode(Ref<Model> model, MeshNode *mesh_node);
+	void setModel(Ref<Model> model);
+	void onLoaded() { materials.resize(meshes.size()); }
 };
 
 REFLECT_BEGIN(MeshRendererComponent::MeshId)
@@ -167,9 +169,9 @@ REFLECT_BEGIN(MeshRendererComponent::MaterialSlot)
 REFLECT_END()
 
 REFLECT_BEGIN(MeshRendererComponent)
-	REFLECT_FIELD(meshes),
-	REFLECT_FIELD(materials),
-	REFLECT_FIELD(cast_shadows),
+	REFLECT_FIELD(meshes).label("Mesh").ON_CHANGED(owner.materials.resize(owner.meshes.size()); Scene::getCurrentScene()->markDirtyFromComponent(owner, DIRTY_RENDER_STATE)),
+	REFLECT_FIELD(cast_shadows).ON_CHANGED(Scene::getCurrentScene()->markDirtyFromComponent(owner, DIRTY_MATERIAL)),
+	REFLECT_FIELD(materials).editFixedSize().ON_CHANGED(Scene::getCurrentScene()->markDirtyFromComponent(owner, DIRTY_MATERIAL)),
 REFLECT_END()
 
 enum LIGHT_TYPE

@@ -85,18 +85,21 @@ namespace UI
 
 	bool keyButton(KeyState state);
 
-	struct FieldButtons
+	using FieldCallback = eastl::function<void(const StructInfo &root, const char *path, const FieldInfo &field, void *owner)>;
+
+	struct FieldExtensions
 	{
-		int count = 0;
-		eastl::function<void(const StructInfo &root, const char *path, const FieldInfo &field, void *owner)> draw;
+		int button_count = 0;
+		FieldCallback draw_buttons;
+		FieldCallback draw_menu_items;
 	};
 
-	bool drawStruct(const StructInfo &info, void *object, const FieldButtons &field_buttons = {});
+	bool drawStruct(const StructInfo &info, void *object, const FieldExtensions &field_extensions = {});
 
 	template <typename T>
-	bool drawStruct(T &object, const FieldButtons &field_buttons = {})
+	bool drawStruct(T &object, const FieldExtensions &field_extensions = {})
 	{
-		return drawStruct(Reflected<T>::getInfo(), &object, field_buttons);
+		return drawStruct(Reflected<T>::getInfo(), &object, field_extensions);
 	}
 
 	bool drawStructCompact(const StructInfo &info, void *object);

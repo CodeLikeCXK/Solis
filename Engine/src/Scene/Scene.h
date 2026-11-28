@@ -28,6 +28,13 @@ public:
 	Entity duplicateEntity(entt::entity id);
 
 	void markDirty(entt::entity entity, uint32_t channels);
+
+	template<typename Component>
+	void markDirtyFromComponent(const Component &component, uint32_t channels)
+	{
+		markDirty(entt::to_entity(registry.storage<Component>(), component), channels);
+	}
+
 	uint32_t getDirtyFlags(entt::entity entity) const;
 	const eastl::vector<entt::entity> &getDirtyList() const { return dirty_list; }
 	void clearDirty();

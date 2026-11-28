@@ -40,6 +40,7 @@ struct FieldInfo
 	bool isLogarithmic = false;
 
 	bool isReadOnly = false;
+	bool isEditFixedSize = false;
 	bool isHidden = false;
 	bool (*editCondition)(const void *owner) = nullptr;
 	bool (*visibleCondition)(const void *owner) = nullptr;
@@ -61,6 +62,7 @@ struct FieldInfo
 	constexpr FieldInfo logarithmic() const { FieldInfo field = *this; field.isLogarithmic = true; return field; }
 	constexpr FieldInfo radio() const { FieldInfo field = *this; field.isRadio = true; return field; }
 	constexpr FieldInfo readOnly() const { FieldInfo field = *this; field.isReadOnly = true; return field; }
+	constexpr FieldInfo editFixedSize() const { FieldInfo field = *this; field.isEditFixedSize = true; return field; }
 
 	template<typename T>
 	constexpr FieldInfo asset() const { FieldInfo field = *this; field.registeredAssetType = &AssetTypeInfo::registered<T>; return field; }
@@ -101,6 +103,7 @@ struct FieldInfo
 	void notifyChanged(void *owner) const { if (changeCallback) changeCallback(owner); }
 	bool isCategory() const { return !valueInfo && !structInfo && !arrayInfo; }
 	bool isDefault(const void *value, const void *default_value) const;
+	int getSerializedCount(const void *array) const;
 };
 
 enum ValueType
@@ -153,6 +156,7 @@ struct StructInfo
 	int fieldsCount;
 	const void *defaults;
 	size_t size;
+	void (*loadedCallback)(void *object); // called after deserialization
 
 	bool isDefault(const void *object, const void *default_object) const;
 
@@ -207,8 +211,25 @@ inline bool FieldInfo::isDefault(const void *value, const void *default_value) c
 	if (valueInfo)
 		return valueInfo->equals(value, default_value);
 	if (arrayInfo)
-		return arrayInfo->size(value) == 0;
+		return getSerializedCount(value) == 0;
 	return structInfo->isDefault(value, default_value);
+}
+
+inline int FieldInfo::getSerializedCount(const void *array) const
+{
+	int count = arrayInfo->size(array);
+	if (!isEditFixedSize)
+		return count;
+
+	// Not save default slots at the end
+	while (count > 0)
+	{
+		const void *last_element = arrayInfo->at(array, count - 1);
+		if (!arrayInfo->element.isDefault(last_element, arrayInfo->elementDefault))
+			break;
+		count--;
+	}
+	return count;
 }
 
 inline bool StructInfo::isDefault(const void *object, const void *default_object) const
@@ -223,6 +244,19 @@ inline bool StructInfo::isDefault(const void *object, const void *default_object
 			return false;
 	}
 	return true;
+}
+
+template<typename T, typename = void>
+constexpr bool has_on_loaded = false;
+
+template<typename T>
+constexpr bool has_on_loaded<T, std::void_t<decltype(&T::onLoaded)>> = true;
+
+template<typename T>
+void callOnLoaded(void *object)
+{
+	if constexpr (has_on_loaded<T>)
+		((T *)object)->onLoaded();
 }
 
 // This reflection
@@ -246,7 +280,7 @@ inline bool StructInfo::isDefault(const void *object, const void *default_object
 //                  .editIf([](const void *pointer) { const Type &owner = *(const Type *)pointer; return owner.enabled; }),
 //          };
 //          static const Type defaults{};
-//          static const StructInfo result{name, fields, sizeof(fields) / sizeof(FieldInfo), &defaults, sizeof(Type)};
+//          static const StructInfo result{name, fields, sizeof(fields) / sizeof(FieldInfo), &defaults, sizeof(Type), callOnLoaded<Type>};
 //          return result;
 //      }
 //  };
@@ -269,7 +303,7 @@ inline bool StructInfo::isDefault(const void *object, const void *default_object
 #define REFLECT_END() \
 			}; \
 			static const Type defaults{}; \
-			static const StructInfo result{name, fields, sizeof(fields) / sizeof(FieldInfo), &defaults, sizeof(Type)}; \
+			static const StructInfo result{name, fields, sizeof(fields) / sizeof(FieldInfo), &defaults, sizeof(Type), callOnLoaded<Type>}; \
 			return result; \
 		} \
 	};

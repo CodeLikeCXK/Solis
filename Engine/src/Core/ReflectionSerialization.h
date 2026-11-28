@@ -41,6 +41,8 @@ public:
 			YAML::Node child = node[prettifyName(field.name, "").c_str()];
 			read_field(child, field, value, default_value);
 		}
+
+		info.loadedCallback(object);
 	}
 
 	static void readFields(const YAML::Node &node, const StructInfo &info, void *object)
@@ -98,7 +100,7 @@ private:
 			write_value(out, *field.valueInfo, value);
 		} else if (field.arrayInfo)
 		{
-			write_array(out, *field.arrayInfo, value);
+			write_array(out, *field.arrayInfo, value, field.getSerializedCount(value));
 		} else
 		{
 			if (is_flow(*field.structInfo))
@@ -147,10 +149,10 @@ private:
 		}
 	}
 
-	static void write_array(YAML::Emitter &out, const ArrayInfo &info, const void *value)
+	static void write_array(YAML::Emitter &out, const ArrayInfo &info, const void *value, int count)
 	{
 		out << YAML::BeginSeq;
-		for (int i = 0; i < info.size(value); i++)
+		for (int i = 0; i < count; i++)
 		{
 			const void *element = info.at(value, i);
 			if (!info.element.structInfo)

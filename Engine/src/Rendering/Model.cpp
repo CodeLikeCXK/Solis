@@ -71,14 +71,7 @@ Entity Model::create_entity_node(Model *model, MeshNode *node, Scene *scene)
 
 	if (!node->primitives.empty())
 	{
-		auto &mesh_renderer = entity.addComponent<MeshRendererComponent>();
-		for (const MeshNode::Primitive &prim : node->primitives)
-		{
-			MeshRendererComponent::MeshId mesh_id;
-			mesh_id.model_asset = AssetReference(model);
-			mesh_id.mesh_id = prim.mesh->id;
-			mesh_renderer.meshes.push_back(mesh_id);
-		}
+		entity.addComponent<MeshRendererComponent>().setFromMeshNode(model, node);
 		entity.markDirty(DIRTY_RENDER_STATE);
 	}
 

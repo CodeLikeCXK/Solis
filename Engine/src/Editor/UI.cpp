@@ -111,7 +111,7 @@ static const float property_label_min_width = 110.0f;
 struct DrawContext
 {
 	const StructInfo &root;
-	const UI::FieldButtons &field_buttons;
+	const UI::FieldExtensions &field_extensions;
 	eastl::string path;
 };
 
@@ -350,7 +350,8 @@ bool UI::convar(ConVarDescription *description)
 
 static bool is_asset_of_type(const std::filesystem::path &path, const AssetTypeInfo *accepted_type)
 {
-	return AssetManager::findTypeInfoByExtension(path.extension().string().c_str()) == accepted_type;
+	const AssetMetadata &metadata = AssetManager::getMetadata(path);
+	return metadata.isValid() && metadata.type == accepted_type;
 }
 
 static void draw_asset_search_picker(std::filesystem::path *path, const AssetTypeInfo *asset_type)
@@ -378,7 +379,7 @@ static void draw_asset_search_picker(std::filesystem::path *path, const AssetTyp
 	for (const auto &[guid, record] : AssetManager::getAllRecords())
 	{
 		const AssetMetadata &metadata = record.metadata;
-		if (!is_asset_of_type(metadata.sourcePath, asset_type))
+		if (metadata.type != asset_type)
 			continue;
 
 		eastl::string name = metadata.sourcePath.filename().string().c_str();
@@ -403,9 +404,6 @@ static bool draw_asset_reference(AssetReference *reference, const AssetTypeInfo 
 {
 	std::filesystem::path current_path = AssetManager::getPath(*reference);
 	std::filesystem::path picked_path = current_path;
-
-	float browse_width = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x + property_buttons_width;
-	ImGui::SetNextItemWidth(-browse_width);
 
 	std::string asset_name = current_path.empty() ? "None" : current_path.filename().string();
 	bool is_picker_open = ImGui::BeginCombo("##asset", asset_name.c_str(), ImGuiComboFlags_HeightLarge);
@@ -433,23 +431,24 @@ static bool draw_asset_reference(AssetReference *reference, const AssetTypeInfo 
 			EditorContext::current->selected_path = current_path;
 			EditorContext::current->selection_type = EditorSelectionType::Asset;
 		}
+		if (ImGui::MenuItem(ICON_FA_FOLDER_OPEN " Browse from Disk..."))
+		{
+			std::filesystem::path chosen = Filesystem::openFileDialog().c_str();
+			if (!chosen.empty() && is_asset_of_type(chosen, accepted_type))
+				picked_path = chosen;
+		}
 		if (menu_items)
 			menu_items();
 		ImGui::EndPopup();
 	}
 
-	ImGui::SameLine();
-	if (ImGui::Button(ICON_FA_ELLIPSIS))
-	{
-		std::filesystem::path chosen = Filesystem::openFileDialog().c_str();
-		if (!chosen.empty() && is_asset_of_type(chosen, accepted_type))
-			picked_path = chosen;
-	}
-
 	if (picked_path == current_path)
 		return false;
 
-	*reference = AssetReference(picked_path);
+	AssetReference picked_reference;
+	picked_reference.guid = AssetManager::getGuid(picked_path);
+	picked_reference.repair();
+	*reference = picked_reference;
 	return true;
 }
 
@@ -490,19 +489,24 @@ static bool drawArray(const FieldInfo &field, const char *label, void *value, co
 	const ArrayInfo &array = *field.arrayInfo;
 	int count = array.size(value);
 
+	if (field.isEditFixedSize)
+		ImGui::SetNextItemOpen(true, ImGuiCond_Once);
 	bool is_open = UI::beginProperty(label, field.tooltipText, count > 0);
 
 	ImVec2 button_size(ImGui::GetFrameHeight(), ImGui::GetFrameHeight());
 
 	bool changed = false;
 	ImGui::Text("%d", count);
-	ImGui::SameLine();
-	if (ImGui::Button(ICON_FA_PLUS, button_size))
+	if (!field.isEditFixedSize)
 	{
-		array.resize(value, count + 1);
-		changed = true;
+		ImGui::SameLine();
+		if (ImGui::Button(ICON_FA_PLUS, button_size))
+		{
+			array.resize(value, count + 1);
+			changed = true;
+		}
+		ImGui::SetItemTooltip("Add element");
 	}
-	ImGui::SetItemTooltip("Add element");
 
 	if (is_open)
 	{
@@ -515,13 +519,16 @@ static bool drawArray(const FieldInfo &field, const char *label, void *value, co
 			ImGui::PushID(i);
 			eastl::string element_label = eastl::string("Element ") + eastl::to_string(i);
 
-			if (ImGui::Button(ICON_FA_XMARK, button_size))
-				remove_index = i;
-			ImGui::SetItemTooltip("Remove element");
-			ImGui::SameLine();
+			if (!field.isEditFixedSize)
+			{
+				if (ImGui::Button(ICON_FA_XMARK, button_size))
+					remove_index = i;
+				ImGui::SetItemTooltip("Remove element");
+				ImGui::SameLine();
+			}
 
 			void *element = array.at(value, i);
-			DrawContext element_context{context.root, context.field_buttons, makeIndexPath(context.path, i)};
+			DrawContext element_context{context.root, context.field_extensions, makeIndexPath(context.path, i)};
 			changed |= draw_field_row(element_field, element_label.c_str(), element, element, array.elementDefault, element_context);
 			ImGui::PopID();
 		}
@@ -572,7 +579,20 @@ static bool drawField(const FieldInfo &field, const char *label, void *value, vo
 	const char *tooltip = field.tooltipText;
 
 	if (field.isStruct<AssetReference>())
-		return UI::assetField(label, (AssetReference *)value, field.getAssetType(), tooltip);
+	{
+		eastl::function<void()> menu_items;
+		if (context.field_extensions.draw_menu_items)
+			menu_items = [&] { context.field_extensions.draw_menu_items(context.root, context.path.c_str(), field, owner); };
+		return UI::assetField(label, (AssetReference *)value, field.getAssetType(), tooltip, menu_items);
+	}
+
+	// A struct with one field draw just as field
+	if (field.structInfo && field.structInfo->fieldsCount == 1)
+	{
+		const FieldInfo &member = field.structInfo->fields[0];
+		DrawContext member_context{context.root, context.field_extensions, makeMemberPath(context.path, member.name)};
+		return draw_field_row(member, label, member.getAddress(value), value, member.getAddress(field.structInfo->defaults), member_context);
+	}
 
 	if (field.structInfo)
 	{
@@ -626,13 +646,14 @@ static bool draw_field_row(const FieldInfo &field, const char *label, void *valu
 	if (!is_active)
 		ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().DisabledAlpha);
 
-	bool is_section = field.arrayInfo || (field.structInfo && !field.isStruct<AssetReference>() && !find_drawer(field));
-	int button_count = is_section || field.isReadOnly ? 0 : 1 + context.field_buttons.count;
+	bool is_section = (field.arrayInfo || (field.structInfo && !field.isStruct<AssetReference>())) && !find_drawer(field);
+	int button_count = is_section || field.isReadOnly ? 0 : 1 + context.field_extensions.button_count;
 
 	float buttons_spacing = ImGui::GetStyle().ItemSpacing.x;
 	float button_size = ImGui::GetFrameHeight();
 	float buttons_width = button_count * (button_size + buttons_spacing);
 
+	ImVec2 row_start = ImGui::GetCursorScreenPos();
 	property_buttons_width = buttons_width;
 	property_context = &context;
 	ImGui::BeginDisabled(field.isReadOnly);
@@ -646,9 +667,11 @@ static bool draw_field_row(const FieldInfo &field, const char *label, void *valu
 	{
 		bool is_default = field.isDefault(value, default_value);
 
+		ImVec2 row_end = ImGui::GetCursorScreenPos();
+		ImGui::SetCursorScreenPos(ImVec2(ImGui::GetWindowPos().x + ImGui::GetContentRegionMax().x - buttons_width + buttons_spacing, row_start.y));
+
 		ImGui::PushID(field.name);
 		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
-		ImGui::SameLine(ImGui::GetContentRegionMax().x - buttons_width + buttons_spacing);
 
 		// Reset button
 		ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(is_default ? ImGuiCol_TextDisabled : ImGuiCol_CheckMark));
@@ -660,15 +683,16 @@ static bool draw_field_row(const FieldInfo &field, const char *label, void *valu
 		ImGui::PopStyleColor();
 
 		// Other buttons
-		if (context.field_buttons.draw)
+		if (context.field_extensions.draw_buttons)
 		{
 			ImGui::SameLine();
 			ImGui::BeginGroup();
-			context.field_buttons.draw(context.root, context.path.c_str(), field, owner);
+			context.field_extensions.draw_buttons(context.root, context.path.c_str(), field, owner);
 			ImGui::EndGroup();
 		}
 		ImGui::PopStyleColor();
 		ImGui::PopID();
+		ImGui::SetCursorScreenPos(row_end);
 	}
 	if (!is_active)
 		ImGui::PopStyleVar();
@@ -751,7 +775,7 @@ static bool draw_struct(const StructInfo &info, void *object, const DrawContext 
 			continue;
 
 		eastl::string label = field.displayLabel ? field.displayLabel : prettifyName(field.name);
-		DrawContext field_context{context.root, context.field_buttons, makeMemberPath(context.path, field.name)};
+		DrawContext field_context{context.root, context.field_extensions, makeMemberPath(context.path, field.name)};
 		changed |= draw_field_row(field, label.c_str(), field.getAddress(object), object, field.getAddress(info.defaults), field_context);
 	}
 
@@ -763,15 +787,15 @@ static bool draw_struct(const StructInfo &info, void *object, const DrawContext 
 	return changed;
 }
 
-bool UI::drawStruct(const StructInfo &info, void *object, const FieldButtons &field_buttons)
+bool UI::drawStruct(const StructInfo &info, void *object, const FieldExtensions &field_extensions)
 {
-	return draw_struct(info, object, DrawContext{info, field_buttons, ""});
+	return draw_struct(info, object, DrawContext{info, field_extensions, ""});
 }
 
 bool UI::drawStructCompact(const StructInfo &info, void *object)
 {
-	FieldButtons no_buttons;
-	DrawContext context{info, no_buttons, ""};
+	FieldExtensions no_extensions;
+	DrawContext context{info, no_extensions, ""};
 
 	bool changed = false;
 	for (int i = 0; i < info.fieldsCount; i++)

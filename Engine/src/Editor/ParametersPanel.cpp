@@ -99,6 +99,19 @@ static const bool transform_position_drawer_registered = UI::registerFieldDrawer
 static const bool transform_rotation_drawer_registered = UI::registerFieldDrawer<TransformComponent>("local_rotation_euler", draw_transform_rotation);
 static const bool transform_scale_drawer_registered = UI::registerFieldDrawer<TransformComponent>("local_scale", draw_transform_vector);
 
+static bool draw_mesh_renderer_model(const FieldInfo &field, const char *label, void *value, void *owner)
+{
+	MeshRendererComponent &mesh_renderer = *(MeshRendererComponent *)owner;
+	AssetReference model_reference = mesh_renderer.meshes.empty() ? AssetReference() : mesh_renderer.meshes[0].model_asset;
+	if (!UI::assetField(label, &model_reference, AssetManager::getTypeInfo<Model>(), field.tooltipText))
+		return false;
+
+	mesh_renderer.setModel(model_reference.load<Model>());
+	return true;
+}
+
+static const bool mesh_renderer_model_drawer_registered = UI::registerFieldDrawer<MeshRendererComponent>("meshes", draw_mesh_renderer_model);
+
 static void draw_field_key_button(Entity entity, int sequence_frame, const StructInfo &component, const char *path, const FieldInfo &field, void *owner)
 {
 	Sequence &sequence = Scene::getCurrentScene()->sequence;
@@ -119,6 +132,25 @@ static void draw_field_key_button(Entity entity, int sequence_frame, const Struc
 	}
 }
 
+static void draw_field_menu_items(Entity entity, AssetBrowserPanel &asset_browser, const StructInfo &root, const char *path)
+{
+	// Duplicate Material
+	int index = 0;
+	if (&root == &Reflected<MeshRendererComponent>::getInfo() && sscanf(path, "materials[%d]", &index) == 1)
+	{
+		MeshRendererComponent &mesh_renderer = entity.getComponent<MeshRendererComponent>();
+		Material *material = mesh_renderer.getMaterial(index);
+
+		ImGui::Separator();
+		if (ImGui::MenuItem(ICON_FA_COPY " Duplicate Material", nullptr, false, material != nullptr))
+		{
+			AssetReference copy(asset_browser.createAsset(*AssetManager::getTypeInfo<Material>(), material));
+			mesh_renderer.setMaterial(index, copy.load<Material>());
+			entity.markDirty(DIRTY_MATERIAL);
+		}
+	}
+}
+
 bool ParametersPanel::renderImGui(EditorContext &context, DebugRenderer &debug_renderer, AssetBrowserPanel &asset_browser)
 {
 	ImGui::Begin((eastl::string(ICON_FA_PEN) + " Parameters###Parameters").c_str());
@@ -131,87 +163,21 @@ bool ParametersPanel::renderImGui(EditorContext &context, DebugRenderer &debug_r
 	{
 		int sequence_frame = (int)roundf(Scene::getCurrentScene()->sequence_player.frame);
 
-		UI::FieldButtons field_buttons;
-		field_buttons.count = 1;
-		field_buttons.draw = [=](const StructInfo &root, const char *path, const FieldInfo &field, void *owner) { draw_field_key_button(entity, sequence_frame, root, path, field, owner); };
+		UI::FieldExtensions field_extensions;
+		field_extensions.button_count = 1;
+		field_extensions.draw_buttons = [=](const StructInfo &root, const char *path, const FieldInfo &field, void *owner) { draw_field_key_button(entity, sequence_frame, root, path, field, owner); };
+		field_extensions.draw_menu_items = [&](const StructInfo &root, const char *path, const FieldInfo &field, void *owner) { draw_field_menu_items(entity, asset_browser, root, path); };
 
 		drawComponent<TransformComponent>(entity, [&](TransformComponent &transform_component) {
-			UI::drawStruct(transform_component, field_buttons);
+			UI::drawStruct(transform_component, field_extensions);
 		});
 
-		drawComponent<MeshRendererComponent>(entity, [&](MeshRendererComponent &mesh_renderer)
-		{
-			if (mesh_renderer.meshes.empty())
-				ImGui::TextColored(UI::error_color, "No mesh");
-
-			AssetReference model_reference;
-			if (!mesh_renderer.meshes.empty())
-				model_reference = mesh_renderer.meshes[0].model_asset;
-
-			if (UI::assetField("Mesh", &model_reference, AssetManager::getTypeInfo<Model>()))
-			{
-				mesh_renderer.meshes.clear();
-				Ref<Model> model = model_reference.load<Model>();
-				if (model)
-				{
-					for (auto node : model->getLinearNodes())
-					{
-						if (!node->primitives.empty())
-						{
-							mesh_renderer.setFromMeshNode(model, node);
-							break;
-						}
-					}
-				}
-				entity.markDirty(DIRTY_RENDER_STATE);
-			}
-
-			if (UI::checkbox("Cast Shadows", &mesh_renderer.cast_shadows))
-				entity.markDirty(DIRTY_MATERIAL);
-
-			ImGui::SeparatorText("Materials");
-			for (int i = 0; i < mesh_renderer.meshes.size(); i++)
-			{
-				ImGui::PushID(i);
-				eastl::string slot_name = "Slot " + eastl::to_string(i);
-
-				AssetReference slot_asset;
-				if (i < mesh_renderer.materials.size())
-					slot_asset = mesh_renderer.materials[i].material_asset;
-
-				auto duplicate_menu = [&]
-				{
-					Material *material = mesh_renderer.getMaterial(i);
-					if (!ImGui::MenuItem(ICON_FA_COPY " Duplicate Material", nullptr, false, material != nullptr))
-						return;
-
-					AssetReference copy(asset_browser.createAsset(*AssetManager::getTypeInfo<Material>(), material));
-					mesh_renderer.setMaterial(i, copy.load<Material>());
-					entity.markDirty(DIRTY_MATERIAL);
-				};
-
-				if (UI::assetField(slot_name.c_str(), &slot_asset, AssetManager::getTypeInfo<Material>(), nullptr, duplicate_menu))
-				{
-					mesh_renderer.setMaterial(i, slot_asset.load<Material>());
-					entity.markDirty(DIRTY_MATERIAL);
-				}
-
-				// Draw material from object, its runtime only, so non editable
-				if (!slot_asset.isValid())
-				{
-					ImGui::Indent();
-					ImGui::BeginDisabled(true);
-					if (Material *material = mesh_renderer.getMaterial(i))
-						UI::drawStruct(Reflected<Material>::getInfo(), material);
-					ImGui::EndDisabled();
-					ImGui::Unindent();
-				}
-				ImGui::PopID();
-			}
+		drawComponent<MeshRendererComponent>(entity, [&](MeshRendererComponent &mesh_renderer) {
+			UI::drawStruct(mesh_renderer, field_extensions);
 		});
 
 		drawComponent<LightComponent>(entity, [&](LightComponent &light) {
-			UI::drawStruct(light, field_buttons);
+			UI::drawStruct(light, field_extensions);
 
 			RHITextureRef texture = light.getShadowMap();
 			if (!texture)
@@ -224,11 +190,11 @@ bool ParametersPanel::renderImGui(EditorContext &context, DebugRenderer &debug_r
 		});
 
 		drawComponent<RigidBodyComponent>(entity, [&](RigidBodyComponent &rigid_body) {
-			UI::drawStruct(rigid_body, field_buttons);
+			UI::drawStruct(rigid_body, field_extensions);
 		});
 
 		drawComponent<BoxColliderComponent>(entity, [&](BoxColliderComponent &collider) {
-			UI::drawStruct(collider, field_buttons);
+			UI::drawStruct(collider, field_extensions);
 			if (ImGui::Button("Extent to Bounds", ImVec2(-FLT_MIN, 0)))
 			{
 				MeshRendererComponent &mesh_renderer = entity.getComponent<MeshRendererComponent>();
@@ -245,7 +211,7 @@ bool ParametersPanel::renderImGui(EditorContext &context, DebugRenderer &debug_r
 		});
 
 		drawComponent<TestComponent>(entity, [&](TestComponent &test) {
-			UI::drawStruct(test, field_buttons);
+			UI::drawStruct(test, field_extensions);
 		});
 
 		ImGui::Spacing();

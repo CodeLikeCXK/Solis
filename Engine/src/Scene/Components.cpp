@@ -87,6 +87,24 @@ void MeshRendererComponent::setFromMeshNode(Ref<Model> model, MeshNode *mesh_nod
 		mesh_id.mesh_id = prim.mesh->id;
 		meshes.push_back(mesh_id);
 	}
+	materials.resize(meshes.size());
+}
+
+void MeshRendererComponent::setModel(Ref<Model> model)
+{
+	meshes.clear();
+	materials.clear();
+	if (!model)
+		return;
+
+	for (auto node : model->getLinearNodes())
+	{
+		if (!node->primitives.empty())
+		{
+			setFromMeshNode(model, node);
+			return;
+		}
+	}
 }
 
 glm::vec3 LightComponent::getPhotometricIntensity() const

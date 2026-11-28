@@ -16,6 +16,7 @@ struct AssetReference
 	explicit AssetReference(const Asset *asset);
 
 	void repair();
+	void onLoaded() { repair(); }
 
 	bool isValid() const { return guid.isValid() || !path.empty(); }
 	bool operator ==(const AssetReference &other) const { return guid == other.guid && path == other.path; }

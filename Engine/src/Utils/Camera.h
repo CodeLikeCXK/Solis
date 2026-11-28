@@ -85,6 +85,8 @@ public:
 		proj = glm::perspective(glm::radians(fov), aspect, far_plane, near_plane); // Swapped intentionally, Inverse-Z
 	}
 
+	void onLoaded() { updateMatrices(); }
+
 	float getSpeed() const { return speed; }
 	void setSpeed(float speed) { this->speed = speed; }
 

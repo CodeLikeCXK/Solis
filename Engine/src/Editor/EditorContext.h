@@ -50,11 +50,32 @@ struct EditorContext
 	}
 	entt::sink<entt::sigh<void (const eastl::vector<entt::entity> &)>> onSelectionChanged() { return {selection_changed_signal}; }
 
+	entt::entity getPilotEntity() const { return pilot_entity; }
+	void setPilotEntity(entt::entity id)
+	{
+		if (id == pilot_entity)
+			return;
+
+		if (pilot_entity == entt::null)
+			saved_editor_camera = editor_camera;
+		if (id == entt::null)
+		{
+			editor_camera = saved_editor_camera;
+			render_path_tracing_first_frame = true;
+		} else
+		{
+			editor_camera.setTransform(Entity(id).getWorldTransformMatrix());
+		}
+		pilot_entity = id;
+	}
+
 	std::filesystem::path selected_path;
 
 	inline static EditorContext *current = nullptr;
 
 private:
 	eastl::vector<entt::entity> selected_entities;
+	entt::entity pilot_entity = entt::null;
+	Camera saved_editor_camera;
 	entt::sigh<void (const eastl::vector<entt::entity> &)> selection_changed_signal;
 };

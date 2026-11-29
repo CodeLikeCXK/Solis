@@ -210,6 +210,10 @@ bool ParametersPanel::renderImGui(EditorContext &context, DebugRenderer &debug_r
 			}
 		});
 
+		drawComponent<CameraComponent>(entity, [&](CameraComponent &camera) {
+			UI::drawStruct(camera, field_extensions);
+		});
+
 		drawComponent<TestComponent>(entity, [&](TestComponent &test) {
 			UI::drawStruct(test, field_extensions);
 		});
@@ -297,6 +301,12 @@ bool ParametersPanel::renderImGui(EditorContext &context, DebugRenderer &debug_r
 				float length = glm::distance(position, context.editor_camera.getPosition()) * 0.15f;
 				debug_renderer.addArrow(position, position + selected.getLocalDirection(glm::vec3(0, 0, 1)) * length, length * 0.1f, glm::vec3(1, 1, 0), false);
 			}
+		}
+		if (selected.hasComponent<CameraComponent>() && selected_id != context.getPilotEntity())
+		{
+			glm::vec3 position = selected.getWorldTransformMatrix()[3];
+			float length = glm::distance(position, context.editor_camera.getPosition()) * 0.15f;
+			debug_renderer.addArrow(position, position + selected.getLocalDirection(glm::vec3(0, 0, -1)) * length, length * 0.1f, glm::vec3(0, 1, 1), false);
 		}
 	}
 

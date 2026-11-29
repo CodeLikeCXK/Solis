@@ -304,6 +304,15 @@ REFLECT_BEGIN(BoxColliderComponent)
 	REFLECT_FIELD(half_extent),
 REFLECT_END()
 
+struct CameraComponent
+{
+	float fov = 45.0f;
+};
+
+REFLECT_BEGIN(CameraComponent)
+	REFLECT_FIELD(fov).range(10.0f, 120.0f).format("%.1f deg"),
+REFLECT_END()
+
 
 enum class TestMode
 {
@@ -379,4 +388,4 @@ REFLECT_BEGIN(TestComponent)
 	REFLECT_FIELD(change_count).readOnly().notSerialized(),
 REFLECT_END()
 
-#define ALL_COMPONENTS TransformComponent, MeshRendererComponent, LightComponent, RigidBodyComponent, BoxColliderComponent, TestComponent
+#define ALL_COMPONENTS TransformComponent, MeshRendererComponent, LightComponent, RigidBodyComponent, BoxColliderComponent, CameraComponent, TestComponent

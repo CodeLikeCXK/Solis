@@ -19,7 +19,7 @@ public:
 		updateMatrices();
 	}
 
-	void update(float dt, glm::vec2 mouse_pos, bool look, bool pan, float mouse_wheel)
+	bool update(float dt, glm::vec2 mouse_pos, bool look, bool pan, float mouse_wheel)
 	{
 		PROFILE_CPU_FUNCTION();
 		dt = glm::min(dt, 0.1f);
@@ -72,9 +72,11 @@ public:
 		if (pan)
 			position += (up * mouse_delta.y - right * mouse_delta.x) * speed * 0.002f;
 
-		if (mouse_delta != glm::vec2(0, 0) || velocity != glm::vec3(0, 0, 0) || pending_rotation != glm::vec2(0, 0))
+		bool moved = mouse_delta != glm::vec2(0, 0) || velocity != glm::vec3(0, 0, 0) || pending_rotation != glm::vec2(0, 0);
+		if (moved)
 			render_path_tracing_first_frame = true;
 		updateMatrices();
+		return moved;
 	}
 
 	void updateMatrices()
@@ -91,7 +93,15 @@ public:
 	void setSpeed(float speed) { this->speed = speed; }
 
 	float getFov() const { return fov; }
-	void setFov(float fov) { this->fov = fov; updateMatrices(); }
+	void setFov(float fov)
+	{
+		if (this->fov == fov)
+			return;
+
+		this->fov = fov;
+		render_path_tracing_first_frame = true;
+		updateMatrices();
+	}
 
 	float getNear() const { return near_plane; }
 	void setNear(float near_plane) { this->near_plane = near_plane; updateMatrices(); }
@@ -110,6 +120,24 @@ public:
 	{  
 		pitch = glm::radians(rotation.x);
 		yaw = glm::radians(rotation.y);
+		updateMatrices();
+	}
+
+	void setTransform(const glm::mat4 &world)
+	{
+		glm::vec3 forward = -glm::normalize(glm::vec3(world[2]));
+		glm::vec3 new_position = world[3];
+		float new_pitch = asinf(glm::clamp(forward.y, -1.0f, 1.0f));
+		float new_yaw = atan2f(-forward.x, -forward.z);
+		if (new_position == position && new_pitch == pitch && new_yaw == yaw)
+			return;
+
+		position = new_position;
+		pitch = new_pitch;
+		yaw = new_yaw;
+		velocity = glm::vec3(0, 0, 0);
+		pending_rotation = glm::vec2(0, 0);
+		render_path_tracing_first_frame = true;
 		updateMatrices();
 	}
 

@@ -180,28 +180,42 @@ bool UI::topBarButton(const char *label, bool highlighted, ImDrawFlags corners, 
 	return clicked;
 }
 
-bool UI::comboButton(const char *label, int *value, const char *const items[], int count, const char *tooltip)
+bool UI::beginComboButton(const char *label, const char *preview, const char *tooltip)
 {
 	ImGui::PushID(label);
-	eastl::string text = eastl::string(items[*value]) + " " ICON_FA_ANGLE_DOWN;
+	eastl::string text = eastl::string(preview) + " " ICON_FA_ANGLE_DOWN;
 	if (topBarButton(text.c_str(), false, ImDrawFlags_RoundCornersAll, tooltip))
 		ImGui::OpenPopup("##popup");
 
-	bool changed = false;
 	ImGui::SetNextWindowPos(ImVec2(ImGui::GetItemRectMin().x, ImGui::GetItemRectMax().y));
 	if (ImGui::BeginPopup("##popup"))
-	{
-		for (int i = 0; i < count; i++)
-		{
-			if (ImGui::Selectable(items[i], i == *value))
-			{
-				*value = i;
-				changed = true;
-			}
-		}
-		ImGui::EndPopup();
-	}
+		return true;
+
 	ImGui::PopID();
+	return false;
+}
+
+void UI::endComboButton()
+{
+	ImGui::EndPopup();
+	ImGui::PopID();
+}
+
+bool UI::comboButton(const char *label, int *value, const char *const items[], int count, const char *tooltip)
+{
+	if (!beginComboButton(label, items[*value], tooltip))
+		return false;
+
+	bool changed = false;
+	for (int i = 0; i < count; i++)
+	{
+		if (ImGui::Selectable(items[i], i == *value))
+		{
+			*value = i;
+			changed = true;
+		}
+	}
+	endComboButton();
 	return changed;
 }
 

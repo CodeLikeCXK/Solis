@@ -29,6 +29,8 @@ namespace UI
 
 	bool checkbox(const char *label, bool *value, const char *tooltip = nullptr);
 	bool topBarButton(const char *label, bool highlighted, ImDrawFlags corners = ImDrawFlags_RoundCornersAll, const char *tooltip = nullptr);
+	bool beginComboButton(const char *label, const char *preview, const char *tooltip = nullptr);
+	void endComboButton();
 	bool comboButton(const char *label, int *value, const char *const items[], int count, const char *tooltip = nullptr);
 	bool toggleButtonPopup(const char *label, bool *value, const eastl::function<void()> &popup_content, const char *tooltip = nullptr);
 

@@ -280,6 +280,7 @@ void EditorApplication::openScene(const eastl::string &path)
 {
 	context.clearSelection();
 	context.selected_path.clear();
+	context.setPilotEntity(entt::null);
 
 	if (std::filesystem::exists(path.c_str()))
 		Scene::loadScene(path);
@@ -446,7 +447,17 @@ void EditorApplication::update(float delta_time)
 	is_camera_pan = gInput.isMouseKeyDown(GLFW_MOUSE_BUTTON_MIDDLE) && (is_camera_pan || (can_start_drag && gInput.isMouseKeyPressed(GLFW_MOUSE_BUTTON_MIDDLE)));
 
 	float mouse_wheel = is_camera_look || is_viewport_hovered ? gInput.getMouseWheel() : 0.0f;
-	context.editor_camera.update(delta_time, gInput.getMousePosition(), is_camera_look, is_camera_pan, mouse_wheel);
+	bool is_camera_moved = context.editor_camera.update(delta_time, gInput.getMousePosition(), is_camera_look, is_camera_pan, mouse_wheel);
+	Entity pilot(context.getPilotEntity());
+	if (pilot && pilot.hasComponent<CameraComponent>())
+	{
+		TransformComponent &transform = pilot.getTransform();
+		if (is_camera_moved)
+			transform.setWorldTransform(glm::inverse(context.editor_camera.getView()));
+		else
+			context.editor_camera.setTransform(transform.getWorldTransform());
+		context.editor_camera.setFov(pilot.getComponent<CameraComponent>().fov);
+	}
 	gInput.setCursorDisabled(is_camera_look);
 	if (is_camera_look || is_camera_pan)
 		ImGui::SetWindowFocus(nullptr);

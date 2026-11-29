@@ -50,7 +50,7 @@ static void drawStatsBar(float delta_time, ImVec2 pos)
 	ImGui::PopFont();
 }
 
-static void draw_top_bar(ImGuizmo::OPERATION &tool_type, int &orientation, int &pivot_mode, OverlaySettings &overlays, ImVec2 top_right)
+static void draw_top_bar(ImGuizmo::OPERATION &tool_type, int &orientation, int &pivot_mode, EditorContext &context, ImVec2 top_right)
 {
 	ImGui::SetNextWindowPos(top_right, ImGuiCond_Always, ImVec2(1.0f, 0.0f));
 	ImGui::Begin("Viewport Top Bar", NULL, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
@@ -78,6 +78,23 @@ static void draw_top_bar(ImGuizmo::OPERATION &tool_type, int &orientation, int &
 	UI::comboButton("Pivot", &pivot_mode, pivot_modes, 2, "Gizmo position");
 
 	ImGui::SameLine();
+	Entity pilot(context.getPilotEntity());
+	if (UI::beginComboButton("Camera", pilot ? pilot.getTransform().name.c_str() : "Editor Camera", "View camera"))
+	{
+		if (ImGui::Selectable("Editor Camera", !pilot))
+			context.setPilotEntity(entt::null);
+		for (entt::entity id : Scene::getCurrentScene()->getEntitiesWith<CameraComponent>())
+		{
+			ImGui::PushID((int)id);
+			if (ImGui::Selectable(Entity(id).getTransform().name.c_str(), id == context.getPilotEntity()))
+				context.setPilotEntity(id);
+			ImGui::PopID();
+		}
+		UI::endComboButton();
+	}
+
+	ImGui::SameLine();
+	OverlaySettings &overlays = context.settings.view_settings.overlays;
 	UI::toggleButtonPopup(ICON_FA_LAYER_GROUP, &overlays.enabled, [&] { UI::drawStructCompact(overlays); }, "Overlays (Z)");
 	ImGui::End();
 }
@@ -151,7 +168,7 @@ bool ViewportPanel::renderImGui(EditorContext &context, float delta_time, bool f
 	// ImGuizmo
 	bool is_gizmo_hovered = false;
 	Entity selected_entity = context.getSelectedEntity();
-	if (selected_entity && !fullscreen)
+	if (selected_entity && !fullscreen && selected_entity != context.getPilotEntity())
 	{
 		ImGuizmo::SetDrawlist();
 		ImGuizmo::SetRect(viewport_pos.x, viewport_pos.y, viewport_size.x, viewport_size.y);
@@ -257,7 +274,7 @@ bool ViewportPanel::renderImGui(EditorContext &context, float delta_time, bool f
 	if (overlays.enabled && overlays.stats)
 		drawStatsBar(delta_time, viewport_pos);
 	if (!fullscreen)
-		draw_top_bar(guizmo_tool_type, guizmo_orientation, guizmo_pivot_mode, overlays, ImVec2(viewport_pos.x + viewport_size.x, viewport_pos.y));
+		draw_top_bar(guizmo_tool_type, guizmo_orientation, guizmo_pivot_mode, context, ImVec2(viewport_pos.x + viewport_size.x, viewport_pos.y));
 	ImGui::End();
 	return is_hovered;
 }

@@ -98,10 +98,17 @@ void HierarchyPanel::renderImGui(EditorContext &context)
 			light.setType(LIGHT_TYPE_DIRECTIONAL);
 			light.intensity = 100000.0f;
 		}
+		if (ImGui::MenuItem("Camera"))
+		{
+			entity = scene->createEntity("Camera");
+			entity.addComponent<CameraComponent>().fov = context.editor_camera.getFov();
+		}
 
 		if (entity)
 		{
 			entity.getTransform().setParent(parent_id);
+			if (entity.hasComponent<CameraComponent>())
+				entity.getTransform().setWorldTransform(glm::inverse(context.editor_camera.getView()));
 			context.select(entity);
 			start_entity = entity;
 		}

@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "DDGIRenderer.h"
 #include "Rendering/Model.h"
+#include "Rendering/GlobalBufferCache.h"
 #include "Utils/Math.h"
 #include "Core/Variables.h"
 #include "Rendering/UploadManager.h"
@@ -120,8 +121,8 @@ void DDGIRenderer::addVisualizePass(FrameGraph &fg)
 		setAtlasConstants(resources);
 
 		cmd_list->setVertexBuffer(sphere_mesh->indexed->vertex_buffer, 0, sizeof(Engine::Vertex));
-		cmd_list->setIndexBuffer(sphere_mesh->indexed->index_buffer, 0);
-		cmd_list->drawIndexedInstanced(sphere_mesh->indexed->indices.size(), volume.getProbesCount(), 0, 0, 0);
+		cmd_list->setIndexBuffer(GlobalBufferCache::getGlobalIndexBuffer(), 0, IndexFormat::UINT32);
+		cmd_list->drawIndexedInstanced(sphere_mesh->indexed->indices.size(), volume.getProbesCount(), sphere_mesh->indexed->first_index, 0, 0);
 
 		cmd_list->resetRenderTargets();
 	});

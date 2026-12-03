@@ -13,6 +13,9 @@ public:
 
 	static void shutdown();
 
+	static uint32_t addIndexData(const uint32_t *data, uint32_t count, RHICommandList *cmd_list);
+	static void removeIndexData(uint32_t first_index, uint32_t count);
+
 	static uint64_t addMeshletLodGroupData(LODGroup *data, uint32_t count, RHICommandList *cmd_list);
 	static uint64_t addLodNodeData(LodNode *data, uint32_t count, RHICommandList *cmd_list);
 
@@ -24,6 +27,7 @@ public:
 	static uint64_t allocateMeshletGeometryData(uint64_t size);
 	static void writeMeshletGeometryData(uint64_t offset, RHIBuffer *source, uint64_t source_offset, uint32_t size, RHICommandList *cmd_list);
 
+	static RHIBuffer *getGlobalIndexBuffer() { return indices.get(); }
 	static RHIBuffer *getGlobalMeshletGeometryBuffer() { return geometry.get(); }
 	static RHIBuffer *getGlobalMeshletLodGroupsBuffer() { return lod_groups.get(); }
 	static RHIBuffer *getGlobalLodNodesBuffer() { return lod_nodes.get(); }
@@ -54,6 +58,7 @@ private:
 
 		uint64_t initial_max_size = 0;
 		BufferUsage buffer_usage_flags = BufferUsage::NONE;
+		ResourceState read_state = ResourceState::SHADER_RESOURCE;
 		const char *debug_name = nullptr;
 		bool can_grow = true;
 		eastl::vector<FreeRange> free_ranges; // sorted by offset
@@ -66,6 +71,7 @@ private:
 
 	static inline eastl::unordered_map<size_t, MeshGlobalOffsets> mesh_offsets;
 
+	static inline GlobalBuffer indices;
 	static inline GlobalBuffer lod_groups;
 	static inline GlobalBuffer lod_nodes;
 	static inline GlobalBuffer geometry;

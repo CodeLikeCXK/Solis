@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "RayTracingScene.h"
+#include "Rendering/GlobalBufferCache.h"
 
 void RayTracingScene::setInstance(uint32_t slot, Engine::Mesh *mesh, const glm::mat4 &transform)
 {
@@ -44,8 +45,8 @@ RHIBottomLevelAccelerationStructureRef RayTracingScene::ensure_blas(Engine::Mesh
 	geometry.vertex_count = mesh->indexed->vertices.size();
 	geometry.vertex_format = Format::R32G32B32_SFLOAT;
 
-	geometry.index_buffer = mesh->indexed->index_buffer;
-	geometry.index_buffer_offset = 0;
+	geometry.index_buffer = GlobalBufferCache::getGlobalIndexBuffer();
+	geometry.index_buffer_offset = mesh->indexed->first_index * sizeof(uint32_t);
 	geometry.index_count = mesh->indexed->indices.size();
 	geometry.index_format = IndexFormat::UINT32;
 

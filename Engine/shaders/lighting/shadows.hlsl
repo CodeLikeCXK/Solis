@@ -43,11 +43,10 @@ VS_OUTPUT VSMainMeshlet(uint instance_id : INSTANCE_ID, uint vertex_id : SV_Vert
 	return shadowOutput(raw_vertex.position, raw_vertex.uv, draw.instance);
 }
 
-VS_OUTPUT VSMainTraditional(uint instance_id : INSTANCE_ID, uint vertex_id : SV_VertexID)
+VS_OUTPUT VSMainTraditional(uint instance_id : INSTANCE_ID, uint index : SV_VertexID)
 {
 	Instance instance = getInstance(instance_id);
 	Mesh mesh = getMesh(instance.mesh_id);
-	uint index = GetMeshVertexData<uint>(mesh.index_buffer_id, 0, vertex_id, sizeof(uint));
 	float3 position = GetMeshVertexData<float3>(mesh.vertex_buffer_id, mesh.positions_offset, index, mesh.vertex_stride);
 	float2 uv = GetMeshVertexData<float2>(mesh.vertex_buffer_id, mesh.uvs_offset, index, mesh.vertex_stride);
 	return shadowOutput(position, uv, instance);

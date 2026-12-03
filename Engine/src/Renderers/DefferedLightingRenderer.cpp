@@ -3,6 +3,7 @@
 #include "RHI/BindlessResources.h"
 #include "Rendering/Renderer.h"
 #include "Rendering/Model.h"
+#include "Rendering/GlobalBufferCache.h"
 
 DefferedLightingRenderer::DefferedLightingRenderer()
 {
@@ -63,13 +64,13 @@ void DefferedLightingRenderer::renderLights(FrameGraph &fg, uint32_t lights_coun
 		constants.ray_traced_visibility_tex_id = has_ray_traced_visibility ? resources.getReadTexture(GFXRID(RayTracedVisibility)) : 0;
 
 		cmd_list->setVertexBuffer(icosphere_mesh->indexed->vertex_buffer, 0, sizeof(Engine::Vertex));
-		cmd_list->setIndexBuffer(icosphere_mesh->indexed->index_buffer, 0, IndexFormat::UINT32);
+		cmd_list->setIndexBuffer(GlobalBufferCache::getGlobalIndexBuffer(), 0, IndexFormat::UINT32);
 
 		for (uint32_t light_index = 0; light_index < lights_count; light_index++)
 		{
 			constants.light_index = light_index;
 			gDynamicRHI->setConstantBufferData(0, &constants, sizeof(constants));
-			cmd_list->drawIndexedInstanced(icosphere_mesh->indexed->indices.size(), 1, 0, 0, 0);
+			cmd_list->drawIndexedInstanced(icosphere_mesh->indexed->indices.size(), 1, icosphere_mesh->indexed->first_index, 0, 0);
 		}
 		cmd_list->resetRenderTargets();
 	});

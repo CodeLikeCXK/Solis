@@ -7,6 +7,7 @@ void GlobalBufferCache::GlobalBuffer::init(uint64_t initial_max_size, BufferUsag
 {
 	this->initial_max_size = initial_max_size;
 	buffer_usage_flags = usage_flags;
+	read_state = hasAnyFlags(usage_flags, BufferUsage::INDEX) ? ResourceState::SHADER_RESOURCE | ResourceState::INDEX_BUFFER : ResourceState::SHADER_RESOURCE;
 	debug_name = name;
 	can_grow = growable;
 
@@ -66,8 +67,8 @@ uint64_t GlobalBufferCache::GlobalBuffer::allocate_range(uint64_t needed_size, R
 		cmd_list->copyBuffer(buffer, new_buffer, 0, 0, max_size);
 
 		buffer = new_buffer;
+		remove(max_size, new_size - max_size);
 		max_size = new_size;
-		free_ranges.push_back({max_size, new_size - max_size});
 
 		fit = find_first_fit();
 		if (fit == free_ranges.end())
@@ -101,14 +102,14 @@ uint64_t GlobalBufferCache::GlobalBuffer::add(const void *cpu_data, uint64_t siz
 	RHIBufferRef staging = gDynamicRHI->createBuffer(staging_desc, cpu_data);
 
 	cmd_list->copyBuffer(staging, buffer, 0, offset, size);
-	buffer->transitState(cmd_list, ResourceState::SHADER_RESOURCE);
+	buffer->transitState(cmd_list, read_state);
 	return offset;
 }
 
 void GlobalBufferCache::GlobalBuffer::write(uint64_t offset, RHIBuffer *src_buffer, uint64_t src_offset, uint64_t size, RHICommandList *cmd_list)
 {
 	cmd_list->copyBuffer(src_buffer, buffer, src_offset, offset, size);
-	buffer->transitState(cmd_list, ResourceState::SHADER_RESOURCE);
+	buffer->transitState(cmd_list, read_state);
 }
 
 void GlobalBufferCache::GlobalBuffer::remove(uint64_t offset, uint64_t size)
@@ -138,10 +139,28 @@ void GlobalBufferCache::GlobalBuffer::remove(uint64_t offset, uint64_t size)
 
 void GlobalBufferCache::shutdown()
 {
+	indices = GlobalBuffer{};
 	geometry = GlobalBuffer{};
 	lod_groups = GlobalBuffer{};
 	lod_nodes = GlobalBuffer{};
 	mesh_offsets.clear();
+}
+
+uint32_t GlobalBufferCache::addIndexData(const uint32_t *data, uint32_t count, RHICommandList *cmd_list)
+{
+	if (!indices.isInitialized())
+	{
+		BufferUsage usage_flags = BufferUsage::INDEX | BufferUsage::SHADER_RESOURCE;
+		if (engine_ray_tracing)
+			usage_flags |= BufferUsage::ACCELERATION_STRUCTURE_BUILD_INPUT;
+		indices.init(64ull * 1024 * 1024, usage_flags, "Global Index Buffer");
+	}
+	return indices.add(data, count * sizeof(uint32_t), cmd_list) / sizeof(uint32_t);
+}
+
+void GlobalBufferCache::removeIndexData(uint32_t first_index, uint32_t count)
+{
+	indices.remove(first_index * sizeof(uint32_t), count * sizeof(uint32_t));
 }
 
 void GlobalBufferCache::registerMeshOffsets(size_t mesh_id, uint64_t lod_groups_offset, uint64_t lod_nodes_offset)

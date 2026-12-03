@@ -7,9 +7,9 @@
 
 float2 getTriangleUV(Mesh mesh, uint primitive_index, float2 barycentrics)
 {
-	uint index_0 = GetMeshVertexData<uint>(mesh.index_buffer_id, 0, 3 * primitive_index, sizeof(uint));
-	uint index_1 = GetMeshVertexData<uint>(mesh.index_buffer_id, 0, 3 * primitive_index + 1, sizeof(uint));
-	uint index_2 = GetMeshVertexData<uint>(mesh.index_buffer_id, 0, 3 * primitive_index + 2, sizeof(uint));
+	uint index_0 = GetMeshVertexData<uint>(global_index_buffer_id, 0, mesh.index_offset + 3 * primitive_index, sizeof(uint));
+	uint index_1 = GetMeshVertexData<uint>(global_index_buffer_id, 0, mesh.index_offset + 3 * primitive_index + 1, sizeof(uint));
+	uint index_2 = GetMeshVertexData<uint>(global_index_buffer_id, 0, mesh.index_offset + 3 * primitive_index + 2, sizeof(uint));
 
 	float2 uv_0 = GetMeshVertexData<float2>(mesh.vertex_buffer_id, mesh.uvs_offset, index_0, mesh.vertex_stride);
 	float2 uv_1 = GetMeshVertexData<float2>(mesh.vertex_buffer_id, mesh.uvs_offset, index_1, mesh.vertex_stride);

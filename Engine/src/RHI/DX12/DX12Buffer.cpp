@@ -106,6 +106,10 @@ void DX12Buffer::transitState(RHICommandList *cmd_list, ResourceState new_state)
 		return;
 	}
 
+	ResourceState writes = ResourceState::UNORDERED_ACCESS | ResourceState::COPY_DST;
+	if (!hasAnyFlags(current_state | new_state, writes) && (current_state & new_state) == new_state)
+		return;
+
 	D3D12_RESOURCE_BARRIER barrier{};
 	barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
 	barrier.Transition.pResource = resource->resource;

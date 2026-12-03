@@ -36,7 +36,7 @@ struct IndexedGeometry
 	eastl::vector<Vertex> vertices;
 	eastl::vector<uint32_t> indices;
 	RHIBufferRef vertex_buffer;
-	RHIBufferRef index_buffer;
+	uint32_t first_index = 0; // inside global_index_buffer
 };
 
 struct MeshletGeometry
@@ -77,6 +77,8 @@ public:
 	eastl::optional<MeshletGeometry> meshlet_data;
 
 	bool useMeshlets() const { return meshlet_data.has_value(); }
+
+	~Mesh();
 
 	void initTraditional(eastl::vector<Vertex> vertices, eastl::vector<uint32_t> indices);
 	void initMeshleted();

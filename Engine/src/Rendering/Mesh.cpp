@@ -6,6 +6,12 @@
 
 namespace Engine
 {
+	Mesh::~Mesh()
+	{
+		if (indexed && indexed->vertex_buffer)
+			GlobalBufferCache::removeIndexData(indexed->first_index, indexed->indices.size());
+	}
+
 	void Mesh::initTraditional(eastl::vector<Vertex> vertices, eastl::vector<uint32_t> indices)
 	{
 		indexed.emplace();
@@ -33,13 +39,7 @@ namespace Engine
 		indexed->vertex_buffer = gDynamicRHI->createBuffer(vd, indexed->vertices.data());
 		indexed->vertex_buffer->setDebugName("Vertex Buffer");
 
-		BufferDescription id;
-		id.size = sizeof(indexed->indices[0]) * indexed->indices.size();
-		id.usage_flags = BufferUsage::INDEX | extra;
-		id.alignment = 0;
-		id.stride = sizeof(uint32_t);
-		indexed->index_buffer = gDynamicRHI->createBuffer(id, indexed->indices.data());
-		indexed->index_buffer->setDebugName("Index Buffer");
+		indexed->first_index = GlobalBufferCache::addIndexData(indexed->indices.data(), indexed->indices.size(), gDynamicRHI->getUploadCmdList());
 	}
 
 	void Mesh::uploadMeshletMetadata()

@@ -2,6 +2,7 @@
 #include "OpaqueGeometryPass.h"
 #include "Rendering/Renderer.h"
 #include "Rendering/GlobalPipeline.h"
+#include "Rendering/GlobalBufferCache.h"
 #include "FrameGraph/FrameGraphData.h"
 #include "Core/Variables.h"
 
@@ -168,7 +169,7 @@ void OpaqueGeometryPass::cull_traditional(FrameGraph &fg, const RenderView &view
 	fg.addCallbackPass("Cull Traditional",
 	[view](RenderPassBuilder &builder)
 	{
-		builder.createBuffer(GFXRID_ID(TraditionalDrawArgs, view.getViewPassId()), sizeof(DrawIndirect), view.instance_count, BufferUsage::INDIRECT_ARGS | BufferUsage::UNORDERED_ACCESS);
+		builder.createBuffer(GFXRID_ID(TraditionalDrawArgs, view.getViewPassId()), sizeof(DrawIndexedIndirect), view.instance_count, BufferUsage::INDIRECT_ARGS | BufferUsage::UNORDERED_ACCESS);
 		builder.createBuffer(GFXRID_ID(TraditionalDrawCount, view.getViewPassId()), sizeof(uint32_t), 1, BufferUsage::INDIRECT_ARGS | BufferUsage::UNORDERED_ACCESS);
 		builder.createBuffer(GFXRID_ID(TraditionalDrawInstances, view.getViewPassId()), sizeof(uint32_t), view.instance_count, BufferUsage::VERTEX | BufferUsage::UNORDERED_ACCESS);
 
@@ -237,6 +238,7 @@ void OpaqueGeometryPass::render_traditional(FrameGraph &fg, const RenderView &vi
 		RHITexture *depth = resources.getTexture(targets.depth.name);
 
 		cmd_list->setVertexBuffer(resources.getBuffer(GFXRID_ID(TraditionalDrawInstances, view.getViewPassId())), 0, sizeof(uint32_t), 0);
+		cmd_list->setIndexBuffer(GlobalBufferCache::getGlobalIndexBuffer(), 0, IndexFormat::UINT32);
 		cmd_list->setRenderTargets(color_textures, depth, targets.layer, 0, false);
 
 		VertexInputsDescription inputs;
@@ -259,7 +261,7 @@ void OpaqueGeometryPass::render_traditional(FrameGraph &fg, const RenderView &vi
 		constants.cull_views_buffer_id = resources.getReadBuffer(GFXRID(CullViews));
 		gDynamicRHI->setConstantBufferData(0, &constants, sizeof(constants));
 
-		cmd_list->drawIndirect(resources.getBuffer(GFXRID_ID(TraditionalDrawArgs, view.getViewPassId())), view.instance_count, resources.getBuffer(GFXRID_ID(TraditionalDrawCount, view.getViewPassId())));
+		cmd_list->drawIndexedIndirect(resources.getBuffer(GFXRID_ID(TraditionalDrawArgs, view.getViewPassId())), view.instance_count, resources.getBuffer(GFXRID_ID(TraditionalDrawCount, view.getViewPassId())));
 
 		cmd_list->resetRenderTargets();
 	});

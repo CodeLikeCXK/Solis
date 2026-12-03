@@ -134,12 +134,12 @@ void SceneRenderer::refresh_meshes(entt::entity entity_id, MeshRendererComponent
 
 		MeshGPU mesh_gpu{};
 		mesh_gpu.vertex_buffer_id = mesh->indexed && mesh->indexed->vertex_buffer ? mesh->indexed->vertex_buffer->getShaderResourceView()->getBindlessIndex() : 0;
-		mesh_gpu.index_buffer_id = mesh->indexed && mesh->indexed->index_buffer ? mesh->indexed->index_buffer->getShaderResourceView()->getBindlessIndex() : 0;
 		mesh_gpu.vertex_stride = sizeof(Engine::Vertex);
 		mesh_gpu.positions_offset = offsetof(Engine::Vertex, pos);
 		mesh_gpu.normals_offset = offsetof(Engine::Vertex, normal);
 		mesh_gpu.tangents_offset = offsetof(Engine::Vertex, tangent);
 		mesh_gpu.uvs_offset = offsetof(Engine::Vertex, uv);
+		mesh_gpu.index_offset = mesh->indexed ? mesh->indexed->first_index : 0;
 		mesh_gpu.indices_count = mesh->indexed ? mesh->indexed->indices.size() : 0;
 		if (mesh->useMeshlets())
 		{
@@ -770,6 +770,8 @@ void SceneRenderer::update(Camera *camera)
 	frame_constants.light_index_mapping_buffer_id = light_index_mapping_table.getBindlessIndex();
 	frame_constants.lights_count = lights.size();
 	frame_constants.soft_shadows = GFXOPTIONS(shadows).soft;
+	if (GlobalBufferCache::getGlobalIndexBuffer())
+		frame_constants.global_index_buffer_id = GlobalBufferCache::getGlobalIndexBuffer()->getShaderResourceView()->getBindlessIndex();
 	if (GlobalBufferCache::getGlobalMeshletGeometryBuffer())
 		frame_constants.global_meshlets_geometry_buffer_id = GlobalBufferCache::getGlobalMeshletGeometryBuffer()->getShaderResourceView()->getBindlessIndex();
 	if (GlobalBufferCache::getGlobalMeshletLodGroupsBuffer())

@@ -5,6 +5,7 @@
 #include "RHI/RHITexture.h"
 #include "Rendering/GlobalPipeline.h"
 #include "Rendering/Model.h"
+#include "Rendering/GlobalBufferCache.h"
 
 #include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/GraphViz.h"
@@ -235,8 +236,8 @@ void RenderTargetsDemo::render(RHICommandList *cmd_list)
 			gDynamicRHI->setConstantBufferData(0, &uniforms, sizeof(uniforms));
 
 			cmd_list->setVertexBuffer(prim.mesh->indexed->vertex_buffer, 0, sizeof(Engine::Vertex));
-			cmd_list->setIndexBuffer(prim.mesh->indexed->index_buffer, 0, IndexFormat::UINT32);
-			cmd_list->drawIndexedInstanced(prim.mesh->indexed->indices.size(), 1, 0, 0, 0);
+			cmd_list->setIndexBuffer(GlobalBufferCache::getGlobalIndexBuffer(), 0, IndexFormat::UINT32);
+			cmd_list->drawIndexedInstanced(prim.mesh->indexed->indices.size(), 1, prim.mesh->indexed->first_index, 0, 0);
 		}
 	}
 
@@ -340,8 +341,8 @@ void RenderTargetsDemo::renderFrameGraph(RHICommandList *cmd_list)
 				//gDynamicRHI->setConstantBufferDataPerFrame(32, &frame_uniforms, sizeof(frame_uniforms));
 
 				cmd_list->setVertexBuffer(prim.mesh->indexed->vertex_buffer, 0, sizeof(Engine::Vertex));
-				cmd_list->setIndexBuffer(prim.mesh->indexed->index_buffer, 0, IndexFormat::UINT32);
-				cmd_list->drawIndexedInstanced(prim.mesh->indexed->indices.size(), 1, 0, 0, 0);
+				cmd_list->setIndexBuffer(GlobalBufferCache::getGlobalIndexBuffer(), 0, IndexFormat::UINT32);
+				cmd_list->drawIndexedInstanced(prim.mesh->indexed->indices.size(), 1, prim.mesh->indexed->first_index, 0, 0);
 			}
 		}
 

@@ -119,12 +119,10 @@ PixelInput VSMainMeshlet(VertexInput IN)
 	return output;
 }
 
-PixelInput VSMainTraditional(uint instance_id : INSTANCE_ID, uint vertex_id : SV_VertexID)
+PixelInput VSMainTraditional(uint instance_id : INSTANCE_ID, uint index : SV_VertexID)
 {
 	Instance instance = getInstance(instance_id);
 	Mesh mesh = getMesh(instance.mesh_id);
-
-	uint index = GetMeshVertexData<uint>(mesh.index_buffer_id, 0, vertex_id, sizeof(uint));
 
 	RawVertexData vertex;
 	vertex.position = GetMeshVertexData<float3>(mesh.vertex_buffer_id, mesh.positions_offset, index, mesh.vertex_stride);

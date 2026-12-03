@@ -16,7 +16,7 @@ cbuffer Uniforms : register(b0)
 };
 
 static StructuredBuffer<CullView> cull_views = ResourceDescriptorHeap[cull_views_buffer_id];
-static RWStructuredBuffer<DrawIndirect> draw_args = ResourceDescriptorHeap[draw_args_buffer_id];
+static RWStructuredBuffer<DrawIndexedIndirect> draw_args = ResourceDescriptorHeap[draw_args_buffer_id];
 static RWByteAddressBuffer draw_count = ResourceDescriptorHeap[draw_count_buffer_id];
 static RWByteAddressBuffer draw_instances = ResourceDescriptorHeap[draw_instances_buffer_id];
 static ByteAddressBuffer pass_mask_buffer = ResourceDescriptorHeap[instances_pass_mask_buffer_id];
@@ -49,11 +49,12 @@ void CSMain(uint3 dispatchID : SV_DispatchThreadID)
 	uint slot;
 	draw_count.InterlockedAdd(0, 1, slot);
 
-	DrawIndirect cmd;
-	cmd.vertex_count_per_instance = mesh.indices_count;
+	DrawIndexedIndirect cmd;
+	cmd.index_count_per_instance = mesh.indices_count;
 	cmd.instance_count = 1;
-	cmd.first_vertex = 0;
-	cmd.first_instance = slot;
+	cmd.start_index_location = mesh.index_offset;
+	cmd.base_vertex_location = 0;
+	cmd.start_instance_location = slot;
 	draw_args[slot] = cmd;
 
 	draw_instances.Store(slot * sizeof(uint), id);

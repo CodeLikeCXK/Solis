@@ -106,6 +106,7 @@ cbuffer FrameConstants : register(b32) {
 	uint old_lights_buffer_id;
 	uint light_index_mapping_buffer_id;
 	uint lights_count;
+	uint global_index_buffer_id;
 	uint global_meshlets_geometry_buffer_id;
 	uint global_meshlets_lod_groups_buffer_id;
 	uint global_lod_nodes_buffer_id;
@@ -220,8 +221,7 @@ struct Mesh
 	uint flags;
 
 	// Traditional (non-meshleted)
-	uint index_buffer_id;
-	uint index_offset;
+	uint index_offset; // first index in global index buffer
 	uint indices_count;
 
 	// Meshleted
@@ -460,9 +460,9 @@ struct VertexData
 
 VertexData GetVertexData(Mesh mesh, uint primitive_id, float2 bary)
 {
-	uint index_0 = GetMeshVertexData<uint>(mesh.index_buffer_id, 0, 3 * primitive_id, sizeof(uint));
-	uint index_1 = GetMeshVertexData<uint>(mesh.index_buffer_id, 0, 3 * primitive_id + 1, sizeof(uint));
-	uint index_2 = GetMeshVertexData<uint>(mesh.index_buffer_id, 0, 3 * primitive_id + 2, sizeof(uint));
+	uint index_0 = GetMeshVertexData<uint>(global_index_buffer_id, 0, mesh.index_offset + 3 * primitive_id, sizeof(uint));
+	uint index_1 = GetMeshVertexData<uint>(global_index_buffer_id, 0, mesh.index_offset + 3 * primitive_id + 1, sizeof(uint));
+	uint index_2 = GetMeshVertexData<uint>(global_index_buffer_id, 0, mesh.index_offset + 3 * primitive_id + 2, sizeof(uint));
 
 	float3 pos_1 = GetMeshVertexData<float3>(mesh.vertex_buffer_id, mesh.positions_offset, index_0, mesh.vertex_stride);
 	float3 pos_2 = GetMeshVertexData<float3>(mesh.vertex_buffer_id, mesh.positions_offset, index_1, mesh.vertex_stride);

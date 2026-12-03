@@ -91,8 +91,7 @@ struct MeshGPU
 	uint32_t flags;
 
 	// Traditional (non-meshleted)
-	uint32_t index_buffer_id;
-	uint32_t index_offset;
+	uint32_t index_offset; // first index in global index buffer
 	uint32_t indices_count;
 
 	// Meshleted
@@ -244,6 +243,7 @@ struct FrameConstants
 	uint32_t old_lights_buffer_id = 0;
 	uint32_t light_index_mapping_buffer_id = 0;
 	uint32_t lights_count = 0;
+	uint32_t global_index_buffer_id = 0;
 	uint32_t global_meshlets_geometry_buffer_id = 0;
 	uint32_t global_meshlets_lod_groups_buffer_id = 0;
 	uint32_t global_lod_nodes_buffer_id = 0;

@@ -3,6 +3,7 @@
 #include "RHI/BindlessResources.h"
 #include "Rendering/Renderer.h"
 #include "Rendering/Model.h"
+#include "Rendering/GlobalBufferCache.h"
 #include "Utils/Math.h"
 #include "Core/Variables.h"
 
@@ -66,8 +67,8 @@ void SkyRenderer::addProceduralPasses(FrameGraph &fg, const eastl::vector<LightG
 			gDynamicRHI->setConstantBufferData(0, &procedural_uniforms, sizeof(procedural_uniforms));
 
 			cmd_list->setVertexBuffer(mesh->indexed->vertex_buffer, 0, sizeof(Engine::Vertex));
-			cmd_list->setIndexBuffer(mesh->indexed->index_buffer, 0, IndexFormat::UINT32);
-			cmd_list->drawIndexedInstanced(mesh->indexed->indices.size(), 1, 0, 0, 0);
+			cmd_list->setIndexBuffer(GlobalBufferCache::getGlobalIndexBuffer(), 0, IndexFormat::UINT32);
+			cmd_list->drawIndexedInstanced(mesh->indexed->indices.size(), 1, mesh->indexed->first_index, 0, 0);
 
 			cmd_list->resetRenderTargets();
 		}
@@ -113,8 +114,8 @@ void SkyRenderer::addCompositePasses(FrameGraph &fg)
 		gDynamicRHI->setConstantBufferData(0, &constants, sizeof(Constants));
 
 		cmd_list->setVertexBuffer(mesh->indexed->vertex_buffer, 0, sizeof(Engine::Vertex));
-		cmd_list->setIndexBuffer(mesh->indexed->index_buffer, 0, IndexFormat::UINT32);
-		cmd_list->drawIndexedInstanced(mesh->indexed->indices.size(), 1, 0, 0, 0);
+		cmd_list->setIndexBuffer(GlobalBufferCache::getGlobalIndexBuffer(), 0, IndexFormat::UINT32);
+		cmd_list->drawIndexedInstanced(mesh->indexed->indices.size(), 1, mesh->indexed->first_index, 0, 0);
 
 		cmd_list->resetRenderTargets();
 	});

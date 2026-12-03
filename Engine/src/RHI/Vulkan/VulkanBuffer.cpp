@@ -140,11 +140,10 @@ void VulkanBuffer::transitState(RHICommandList *cmd_list, ResourceState new_stat
 {
 	VulkanCommandList *native_cmd_list = (VulkanCommandList *)cmd_list;
 
-	auto writes = [](ResourceState state) { return hasAnyFlags(state, ResourceState::UNORDERED_ACCESS | ResourceState::COPY_DST); };
-
-	if (!writes(current_state) && !writes(new_state))
+	ResourceState writes = ResourceState::UNORDERED_ACCESS | ResourceState::COPY_DST;
+	if (!hasAnyFlags(current_state | new_state, writes))
 	{
-		current_state = new_state;
+		current_state |= new_state;
 		return;
 	}
 

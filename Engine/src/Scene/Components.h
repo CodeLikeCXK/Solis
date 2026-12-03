@@ -241,7 +241,7 @@ struct LightComponent
 
 	int shadow_map_size = 2048;
 
-	glm::mat4 getCascadeViewProj(int cascade) { return cascades[cascade].viewProjMatrix; }
+	glm::mat4 getCascadeViewProj(int cascade) { return cascades[cascade].view_proj; }
 
 private:
 	LIGHT_TYPE type = LIGHT_TYPE_POINT;
@@ -254,9 +254,10 @@ private:
 	friend struct Reflected<LightComponent>;
 	struct CascadeData
 	{
-		glm::mat4 viewProjMatrix;
-		glm::mat4 View;
-		float splitDepth;
+		glm::mat4 view_proj;
+		glm::mat4 view;
+		glm::mat4 proj;
+		float split_depth;
 	};
 	eastl::array<CascadeData, SHADOW_MAP_MAX_CASCADE_COUNT> cascades;
 };

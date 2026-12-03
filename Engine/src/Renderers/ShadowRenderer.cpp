@@ -45,6 +45,7 @@ void ShadowRenderer::addCullViews(GpuTable<CullViewGPU> &cull_views, Camera *cam
 			for (int cascade = 0; cascade < cascades_count; cascade++)
 			{
 				cascade_views[cascade].view_projection = light.getCascadeViewProj(cascade);
+				cascade_views[cascade].lod_scale = Renderer::calcMeshletLodScale(light.cascades[cascade].proj, light.shadow_map_size) / GFXOPTIONS(shadows).lod_error_scale;
 				cascade_views[cascade].pass_mask = PASS_MASK_DIRECTIONAL_SHADOW;
 				cascade_views[cascade].is_ortho = true;
 				cascade_views[cascade].near_clip = false;
@@ -69,6 +70,8 @@ void ShadowRenderer::addCullViews(GpuTable<CullViewGPU> &cull_views, Camera *cam
 			for (int face = 0; face < 6; face++)
 			{
 				face_views[face].view_projection = light_projection * faces_transforms[face];
+				face_views[face].origin = position;
+				face_views[face].lod_scale = Renderer::calcMeshletLodScale(light_projection, light.shadow_map_size) / GFXOPTIONS(shadows).lod_error_scale;
 				face_views[face].pass_mask = PASS_MASK_POINT_SHADOW;
 			}
 			shadow.first_view_id = cull_views.addArray({face_views, 6});
@@ -282,8 +285,9 @@ void ShadowRenderer::update_cascades(LightComponent &light, glm::vec3 light_dir,
 		light_ortho_matrix[3] += glm::vec4(round_offset, 0, 0);
 
 		// Store split distance and matrix in cascade
-		light.cascades[i].splitDepth = split_dist;
-		light.cascades[i].viewProjMatrix = light_ortho_matrix * light_view_matrix;
+		light.cascades[i].split_depth = split_dist;
+		light.cascades[i].view_proj = light_ortho_matrix * light_view_matrix;
+		light.cascades[i].proj = light_ortho_matrix;
 
 		last_split_dist = cascade_splits[i];
 	}

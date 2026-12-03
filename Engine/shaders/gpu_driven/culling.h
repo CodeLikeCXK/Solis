@@ -4,6 +4,8 @@
 struct CullView
 {
 	float4x4 view_projection;
+	float3 origin;
+	float lod_scale;
 	uint pass_mask;
 	bool is_ortho;
 	bool near_clip;

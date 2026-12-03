@@ -553,11 +553,13 @@ void SceneRenderer::update(Camera *camera)
 		cull_views_table.reset();
 
 		if (!render_culling_freeze)
-			culling_view_projection = camera->getViewProj();
-		CullViewGPU main_view{};
-		main_view.view_projection = culling_view_projection;
-		main_view.pass_mask = PASS_MASK_GBUFFER | PASS_MASK_DECAL;
-		main_view_id = cull_views_table.add(main_view);
+		{
+			main_cull_view.view_projection = camera->getViewProj();
+			main_cull_view.origin = camera->getPosition();
+			main_cull_view.lod_scale = Renderer::calcMeshletLodScale(camera->getProj(), Renderer::getRenderHeight());
+		}
+		main_cull_view.pass_mask = PASS_MASK_GBUFFER | PASS_MASK_DECAL;
+		main_view_id = cull_views_table.add(main_cull_view);
 
 		if (Renderer::isShadowMapsEnabled())
 			shadow_renderer.addCullViews(cull_views_table, camera);
@@ -590,7 +592,7 @@ void SceneRenderer::update(Camera *camera)
 			for (int i = 0; i < light_gpu.cascades_count; i++)
 			{
 				light_gpu.cascade_view_projection[i] = light.getCascadeViewProj(i);
-				light_gpu.cascade_splits[i] = light.cascades[i].splitDepth;
+				light_gpu.cascade_splits[i] = light.cascades[i].split_depth;
 			}
 
 			// Directional Lights at beginning, Local Lights just after
@@ -691,7 +693,7 @@ void SceneRenderer::update(Camera *camera)
 
 		if (Renderer::isSelectionOutlineEnabled() && has_pass_instances(PASS_MASK_OUTLINE))
 		{
-			CullViewGPU outline_view = main_view;
+			CullViewGPU outline_view = main_cull_view;
 			outline_view.pass_mask = PASS_MASK_OUTLINE;
 			outline_view_id = cull_views_table.add(outline_view);
 		}
@@ -812,8 +814,6 @@ void SceneRenderer::update(Camera *camera)
 	pass_constants.view_projection = projection * pass_constants.view;
 	pass_constants.view_projection_unjittered = camera->getViewProj();
 	pass_constants.camera_position = glm::vec4(camera->getPosition(), 1.0f);
-	if (!render_culling_freeze)
-		pass_constants.culling_camera_position = pass_constants.camera_position;
 	pass_constants.render_resolution = glm::vec4(Renderer::getRenderResolution(), 1.0f / glm::vec2(Renderer::getRenderResolution()));
 	pass_constants.output_resolution = glm::vec4(Renderer::getOutputResolution(), 1.0f / glm::vec2(Renderer::getOutputResolution()));
 	pass_constants.jitter = jitter;

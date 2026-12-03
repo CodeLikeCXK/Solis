@@ -93,7 +93,7 @@ void processSubTask(TraversalItem item, uint sub_id, bool is_valid)
 		LodNode child_node = lod_nodes_buffer.Load<LodNode>(sizeof(LodNode) * (mesh.lod_nodes_offset + child_offset + sub_id));
 
 		// If child too coarse we must go deeper
-		bool is_child_too_coarse = isCoarserThanNeeded(child_node.center, child_node.radius, child_node.error, instance.world_transform, scale);
+		bool is_child_too_coarse = isCoarserThanNeeded(child_node.center, child_node.radius, child_node.error, instance.world_transform, scale, cull_views[view_id]);
 		bool is_leaf = (child_node.child_count == 0);
 
 		// Nodes are just BVH descriptions, no real meshlets, just for traversal
@@ -165,7 +165,7 @@ void processSubTask(TraversalItem item, uint sub_id, bool is_valid)
 		{
 			LODGroup refined_group = getLODGroup(mesh.meshlet_lod_groups_offset, meshlet.refined_group_id);
 			if (isResident(page_table, mesh.page_table_offset, refined_group))
-				need_this_level = !isCoarserThanNeeded(refined_group.center, refined_group.radius, refined_group.error, instance.world_transform, scale);
+				need_this_level = !isCoarserThanNeeded(refined_group.center, refined_group.radius, refined_group.error, instance.world_transform, scale, cull_views[view_id]);
 		}
 
 		bool selected = is_visible && need_this_level;

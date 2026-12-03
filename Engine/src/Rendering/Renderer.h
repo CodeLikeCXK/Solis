@@ -60,6 +60,8 @@ public:
 
 	static void addDrawCalls(size_t count) { debug_info.drawcalls += count; }
 
+	static float calcMeshletLodScale(const glm::mat4 &projection, float height_pixels);
+
 	static bool isUpscalerActive();
 	static bool isFXAAEnabled();
 	static bool isShadowMapsEnabled();

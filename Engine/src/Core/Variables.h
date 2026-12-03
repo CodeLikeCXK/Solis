@@ -432,6 +432,7 @@ struct ShadowSettings
 	float cascades_distance = 200.0f;
 	float cascades_logarithmic_weight = 0.95f;
 	float cascades_blend = 0.1f;
+	float lod_error_scale = 2.0f;
 };
 
 REFLECT_BEGIN(ShadowSettings)
@@ -443,6 +444,7 @@ REFLECT_BEGIN(ShadowSettings)
 	REFLECT_FIELD(cascades_distance).range(10.0f, 3000.0f).format("%.0f m").EDIT_IF(owner.enabled && !owner.ray_traced),
 	REFLECT_FIELD(cascades_logarithmic_weight).range(0.0f, 1.0f).tooltip("0 = even splits, 1 = logarithmic splits").EDIT_IF(owner.enabled && !owner.ray_traced),
 	REFLECT_FIELD(cascades_blend).range(0.0f, 0.3f).EDIT_IF(owner.enabled && !owner.ray_traced),
+	REFLECT_FIELD(lod_error_scale).range(1.0f, 16.0f).EDIT_IF(owner.enabled),
 REFLECT_END()
 
 struct SSRSettings

@@ -184,6 +184,8 @@ inline uint32_t unpackLocationOffset(uint32_t location)
 struct CullViewGPU
 {
 	glm::mat4 view_projection;
+	glm::highp_vec3 origin;
+	float lod_scale;
 	uint32_t pass_mask;
 	uint32_t is_ortho = 0;
 	uint32_t near_clip = 1;
@@ -274,7 +276,6 @@ struct PassConstants
 	glm::mat4 old_view_projection_unjittered;
 	glm::vec4 camera_position;
 	glm::vec4 old_camera_position;
-	glm::vec4 culling_camera_position;
 	glm::vec4 render_resolution; // (w, h, 1/w, 1/h)
 	glm::vec4 output_resolution; // (w, h, 1/w, 1/h)
 	glm::vec2 jitter;

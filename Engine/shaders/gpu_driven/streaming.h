@@ -2,13 +2,6 @@
 #include "../bindless.h"
 #include "culling.h"
 
-#ifndef LOD_ERROR_PIXELS
-	#define LOD_ERROR_PIXELS 1.0
-#endif
-static const float error_threshold_pixels = LOD_ERROR_PIXELS;
-// projection[1][1] = 1 / tan(fov_y / 2)
-static const float error_threshold = 2.0 * error_threshold_pixels / (projection_unjittered[1][1] * render_resolution.y);
-
 static ByteAddressBuffer lod_groups_buffer = ResourceDescriptorHeap[global_meshlets_lod_groups_buffer_id];
 static ByteAddressBuffer lod_nodes_buffer  = ResourceDescriptorHeap[global_lod_nodes_buffer_id];
 
@@ -28,19 +21,22 @@ bool isResident(ByteAddressBuffer page_table, uint page_table_offset, LODGroup g
 	return true;
 }
 
-float getError(float3 center, float radius, float error)
+float getError(float3 center, float radius, float error, CullView view)
 {
-	float dist = distance(center, culling_camera_position.xyz) - radius;
+	if (view.is_ortho)
+		return error;
+
+	float dist = distance(center, view.origin) - radius;
 	dist = max(dist, z_near);
 	return error / dist;
 }
 
 // Returns true if COARSE ENOUGH
-bool isCoarserThanNeeded(float3 c, float r, float error, float4x4 world_transform, float scale)
+bool isCoarserThanNeeded(float3 c, float r, float error, float4x4 world_transform, float scale, CullView view)
 {
 	transformBoundSphere(c, r, world_transform);
-	float errorMetric = getError(c, r, error * scale);
+	float errorMetric = getError(c, r, error * scale, view);
 
 	// Error is more than threshold (so we coarser than needed)
-	return errorMetric >= error_threshold;
+	return errorMetric * view.lod_scale >= 1.0;
 }

@@ -62,6 +62,9 @@ void DDGIRenderer::addPasses(FrameGraph & fg, Ref<RayTracingScene> rt_scene)
 	const DDGISettings &ddgi = GFXOPTIONS(ddgi);
 
 	addPreparePass(fg);
+	if (probes_to_update.empty())
+		return;
+
 	addTraceRaysPass(fg, rt_scene);
 	addUpdatePass(fg);
 
@@ -148,7 +151,7 @@ void DDGIRenderer::update_probes()
 			cascades_update[c].last_local_index = (cascade_budget + cascades_update[c].last_local_index) % volume.size.w;
 		}
 	}
-	ENGINE_ASSERT(Math::isPowerOfTwo(probes_to_update.size()));
+	ENGINE_ASSERT(probes_to_update.empty() || Math::isPowerOfTwo(probes_to_update.size()));
 }
 
 void DDGIRenderer::addPreparePass(FrameGraph &fg)
@@ -190,8 +193,11 @@ void DDGIRenderer::addPreparePass(FrameGraph &fg)
 		builder.createPersistentTexture(GFXRID(DDGIIrradiance), irradiance_desc);
 		builder.createPersistentTexture(GFXRID(DDGIMetadata), metadata_desc);
 
-		builder.createBuffer(GFXRID(DDGIProbesToUpdate), sizeof(uint32_t), probes_to_update.size(), BufferUsage::SHADER_RESOURCE);
-		builder.writeCopyBuffer(GFXRID(DDGIProbesToUpdate));
+		if (!probes_to_update.empty())
+		{
+			builder.createBuffer(GFXRID(DDGIProbesToUpdate), sizeof(uint32_t), probes_to_update.size(), BufferUsage::SHADER_RESOURCE);
+			builder.writeCopyBuffer(GFXRID(DDGIProbesToUpdate));
+		}
 
 		if (reset_relocation || reset_classification)
 			builder.writeUAVTexture(GFXRID(DDGIMetadata));
@@ -216,6 +222,9 @@ void DDGIRenderer::addPreparePass(FrameGraph &fg)
 
 			cmd_list->dispatch(Math::divideRoundUp(volume.getProbesCount(), 32), 1, 1);
 		}
+
+		if (probes_to_update.empty())
+			return;
 
 		uint32_t size = probes_to_update.size() * sizeof(uint32_t);
 		UploadManager::StagedRange staged = gUploadManager->stage(size);

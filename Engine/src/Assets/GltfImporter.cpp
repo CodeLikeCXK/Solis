@@ -621,6 +621,7 @@ void GltfImporter::import(const char *path, Model *model, ModelImportSettings &s
 					build_data = MeshletBuilder::build(res.engine_mesh, mesh_name, vertices, indices, primitive->material && primitive->material->double_sided, settings);
 				} else
 				{
+					meshopt_optimizeVertexCache(indices.data(), indices.data(), indices.size(), vertices.size());
 					res.engine_mesh->indexed.emplace();
 					res.engine_mesh->indexed->vertices = std::move(vertices);
 					res.engine_mesh->indexed->indices = std::move(indices);

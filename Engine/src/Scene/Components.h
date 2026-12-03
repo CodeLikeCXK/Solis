@@ -180,7 +180,7 @@ enum LIGHT_TYPE
 	LIGHT_TYPE_DIRECTIONAL,
 };
 
-#define SHADOW_MAP_CASCADE_COUNT 4
+#define SHADOW_MAP_MAX_CASCADE_COUNT 4
 #define POINT_SHADOW_Z_NEAR 0.01f
 
 inline const char *const light_type_items[] = {"Point", "Directional"};
@@ -226,7 +226,7 @@ struct LightComponent
 			description.usage_flags = TextureUsage::RENDER_TARGET;
 			description.dimension = TextureDimension::TEXTURE_2D;
 			description.mip_levels = 1;
-			description.array_layers = 4;
+			description.array_layers = SHADOW_MAP_MAX_CASCADE_COUNT;
 			description.depth_clear_value = 1.0f;
 			shadow_map = gDynamicRHI->createTexture(description);
 			shadow_map->setDebugName("Cascaded Shadow Map");
@@ -258,7 +258,7 @@ private:
 		glm::mat4 View;
 		float splitDepth;
 	};
-	eastl::array<CascadeData, SHADOW_MAP_CASCADE_COUNT> cascades;
+	eastl::array<CascadeData, SHADOW_MAP_MAX_CASCADE_COUNT> cascades;
 };
 
 REFLECT_BEGIN(LightComponent)

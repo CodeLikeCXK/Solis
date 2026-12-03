@@ -4,7 +4,7 @@
 #include "../sampling.h"
 
 #define POINT_SHADOW_Z_NEAR 0.01
-#define SHADOW_MAP_CASCADE_COUNT 4
+#define SHADOW_MAP_MAX_CASCADE_COUNT 4
 
 #define LIGHT_TYPE_POINT 0
 #define LIGHT_TYPE_DIRECTIONAL 1
@@ -15,12 +15,15 @@ struct Light
 	float4 position;
 	float4 direction;
 	float4 radiance;
-	float4x4 cascade_view_projection[SHADOW_MAP_CASCADE_COUNT];
+	float4x4 cascade_view_projection[SHADOW_MAP_MAX_CASCADE_COUNT];
 	float4 cascade_splits;
 	uint type;
 	float attenuation_radius;
 	uint shadow_map_tex_id;
 	float angular_radius;
+	int cascades_count;
+	float cascades_blend;
+	uint2 pad;
 };
 
 Light getLight(uint index)
@@ -32,7 +35,7 @@ Light getLight(uint index)
 int getCascadeIndex(Light light, float depth)
 {
 	int layer = 0;
-	for (int i = 0; i < SHADOW_MAP_CASCADE_COUNT - 1; i++)
+	for (int i = 0; i < light.cascades_count - 1; i++)
 	{
 		if (depth > light.cascade_splits[i])
 			layer = i + 1;
@@ -137,15 +140,9 @@ float getPointShadow(Light light, float3 position, float3 N)
 
 #define ROTATE_POISSON
 #define SOFT_SHADOWS
-float getDirectionalShadow(Light light, float3 position, float3 N, float noise)
+float sampleShadowCascade(Light light, int layer, float3 position, float3 N, float noise)
 {
 	Texture2DArray shadow_map = ResourceDescriptorHeap[light.shadow_map_tex_id];
-
-	// Select layer based on depth
-	float depth = -mul(view, float4(position, 1.0)).z;
-	if (depth > light.cascade_splits[SHADOW_MAP_CASCADE_COUNT - 1])
-		return 1.0;
-	int layer = getCascadeIndex(light, depth);
 
 	uint tex_levels, tex_width, tex_height;
 	shadow_map.GetDimensions(tex_width, tex_height, tex_levels);
@@ -166,7 +163,7 @@ float getDirectionalShadow(Light light, float3 position, float3 N, float noise)
 	if (current_depth > 1.0)
 		return 1.0;
 	const float biasModifier = 0.5f;
-	if (layer == SHADOW_MAP_CASCADE_COUNT - 1)
+	if (layer == light.cascades_count - 1)
 	{
 		bias *= 1.0 / (200.0 * biasModifier);
 	} else
@@ -208,6 +205,29 @@ float getDirectionalShadow(Light light, float3 position, float3 N, float noise)
 	#endif
 
 	return saturate(shadow);
+}
+
+float getDirectionalShadow(Light light, float3 position, float3 N, float noise)
+{
+	// Select layer based on depth
+	float depth = -mul(view, float4(position, 1.0)).z;
+	if (depth > light.cascade_splits[light.cascades_count - 1])
+		return 1.0;
+	int layer = getCascadeIndex(light, depth);
+	float shadow = sampleShadowCascade(light, layer, position, N, noise);
+
+	// Cascade blend
+	float split_start = layer > 0 ? light.cascade_splits[layer - 1] : 0.0;
+	float split_end = light.cascade_splits[layer];
+	float blend = saturate((depth - split_end) / ((split_end - split_start) * light.cascades_blend) + 1.0);
+	if (blend > 0.0)
+	{
+		float next_shadow = 1.0;
+		if (layer < light.cascades_count - 1)
+			next_shadow = sampleShadowCascade(light, layer + 1, position, N, noise);
+		shadow = lerp(shadow, next_shadow, blend);
+	}
+	return shadow;
 }
 
 float getLightShadow(Light light, float3 position, float3 N, float noise)

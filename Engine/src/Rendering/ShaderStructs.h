@@ -46,6 +46,9 @@ struct LightGPU
 	float attenuation_radius;
 	uint32_t shadow_map_tex_id;
 	float angular_radius;
+	int cascades_count;
+	float cascades_blend;
+	uint32_t pad[2];
 };
 
 // [Directional Lights ... Local Lights ...]

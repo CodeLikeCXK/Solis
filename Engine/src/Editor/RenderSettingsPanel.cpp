@@ -9,11 +9,11 @@ static bool draw_probes_per_frame(const FieldInfo &field, const char *label, voi
 	int *probes = (int *)value;
 	int exponent = roundf(log2f(std::max(*probes, 1)));
 
-	std::string text = fmt::format("{} probes", 1 << exponent);
-	if (!UI::sliderInt(label, &exponent, 4, 14, text.c_str(), false, field.tooltipText))
+	std::string text = fmt::format("{} probes", *probes);
+	if (!UI::sliderInt(label, &exponent, 3, 14, text.c_str(), false, field.tooltipText))
 		return false;
 
-	*probes = 1 << exponent;
+	*probes = exponent > 3 ? 1 << exponent : 0;
 	return true;
 }
 

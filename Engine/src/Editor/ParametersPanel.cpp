@@ -185,7 +185,7 @@ bool ParametersPanel::renderImGui(EditorContext &context, DebugRenderer &debug_r
 
 			ImGui::SeparatorText("Shadow Map");
 			static int layer_index = 0;
-			UI::sliderInt("Layer / Face", &layer_index, 0, light.getType() == LIGHT_TYPE_POINT ? 5 : 3);
+			UI::sliderInt("Layer / Face", &layer_index, 0, light.getType() == LIGHT_TYPE_POINT ? 5 : GFXOPTIONS(shadows).cascades_count - 1);
 			draw_texture_preview(texture, 0, layer_index);
 		});
 

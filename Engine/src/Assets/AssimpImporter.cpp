@@ -8,6 +8,7 @@
 #include "Utils/Image.h"
 #include "assimp/Importer.hpp"
 #include "assimp/scene.h"
+#include "meshoptimizer.h"
 #include "assimp/postprocess.h"
 #include "assimp/material.h"
 #include "assimp/pbrmaterial.h"
@@ -117,6 +118,7 @@ void AssimpImporter::processNode(MeshNode *mesh_node, aiNode *node, const aiScen
 
 		if (!engine_mesh->useMeshlets())
 		{
+			meshopt_optimizeVertexCache(indices.data(), indices.data(), indices.size(), vertices.size());
 			engine_mesh->indexed.emplace();
 			engine_mesh->indexed->vertices = std::move(vertices);
 			engine_mesh->indexed->indices = std::move(indices);

@@ -40,15 +40,16 @@ void ShadowRenderer::addCullViews(GpuTable<CullViewGPU> &cull_views, Camera *cam
 			if (Renderer::isRayTracedShadowsEnabled())
 				continue;
 
-			CullViewGPU cascade_views[SHADOW_MAP_CASCADE_COUNT]{};
-			for (int cascade = 0; cascade < SHADOW_MAP_CASCADE_COUNT; cascade++)
+			int cascades_count = GFXOPTIONS(shadows).cascades_count;
+			CullViewGPU cascade_views[SHADOW_MAP_MAX_CASCADE_COUNT]{};
+			for (int cascade = 0; cascade < cascades_count; cascade++)
 			{
 				cascade_views[cascade].view_projection = light.getCascadeViewProj(cascade);
 				cascade_views[cascade].pass_mask = PASS_MASK_DIRECTIONAL_SHADOW;
 				cascade_views[cascade].is_ortho = true;
 				cascade_views[cascade].near_clip = false;
 			}
-			shadow.first_view_id = cull_views.addArray({cascade_views, SHADOW_MAP_CASCADE_COUNT});
+			shadow.first_view_id = cull_views.addArray({cascade_views, (size_t)cascades_count});
 		} else
 		{
 			//debug_renderer->addSphere(position, POINT_SHADOW_Z_NEAR, 16, glm::vec3(1, 0.4, 0));
@@ -113,9 +114,9 @@ void ShadowRenderer::addShadowMapPasses(FrameGraph &fg, uint32_t max_draw_calls_
 			}
 		} else
 		{
-			TextureDescription hiz_description = HiZ::createDescription(glm::ivec2(shadow_size / 4), SHADOW_MAP_CASCADE_COUNT);
+			TextureDescription hiz_description = HiZ::createDescription(glm::ivec2(shadow_size / 4), SHADOW_MAP_MAX_CASCADE_COUNT);
 
-			for (int cascade = 0; cascade < SHADOW_MAP_CASCADE_COUNT; cascade++)
+			for (int cascade = 0; cascade < GFXOPTIONS(shadows).cascades_count; cascade++)
 			{
 				OpaqueGeometryPass::RenderView view;
 				view.view_id = shadow.first_view_id + cascade;
@@ -175,47 +176,49 @@ void ShadowRenderer::addRayTracedShadowPasses(FrameGraph & fg, Ref<RayTracingSce
 
 void ShadowRenderer::update_cascades(LightComponent &light, glm::vec3 light_dir, Camera *camera)
 {
-	float cascadeSplits[SHADOW_MAP_CASCADE_COUNT];
+	int cascades_count = GFXOPTIONS(shadows).cascades_count;
+	float cascade_splits[SHADOW_MAP_MAX_CASCADE_COUNT];
 
-	float nearClip = std::min(camera->getNear(), camera->getFar());
-	float farClip = std::max(camera->getFar(), camera->getNear());
-	farClip = std::min(farClip, GFXOPTIONS(shadows).cascades_distance);
-
-
-	glm::mat4 camera_projections[SHADOW_MAP_CASCADE_COUNT];
+	float near_clip = std::min(camera->getNear(), camera->getFar());
+	float far_clip = std::max(camera->getFar(), camera->getNear());
+	far_clip = std::min(far_clip, GFXOPTIONS(shadows).cascades_distance);
 
 
-	float clipRange = farClip - nearClip;
+	glm::mat4 camera_projections[SHADOW_MAP_MAX_CASCADE_COUNT];
 
-	float minZ = nearClip;
-	float maxZ = nearClip + clipRange;
+
+	float clip_range = far_clip - near_clip;
+
+	float minZ = near_clip;
+	float maxZ = near_clip + clip_range;
 
 	float range = maxZ - minZ;
 	float ratio = maxZ / minZ;
 
 	// Calculate split depths based on view camera frustum
 	// Based on method presented in https://developer.nvidia.com/gpugems/GPUGems3/gpugems3_ch10.html
-	for (uint32_t i = 0; i < SHADOW_MAP_CASCADE_COUNT; i++)
+	for (int i = 0; i < cascades_count; i++)
 	{
-		float fi = (i + 1) / static_cast<float>(SHADOW_MAP_CASCADE_COUNT);
-		float l = nearClip * pow(farClip / nearClip, fi);
-		float u = nearClip + (farClip - nearClip) * fi;
-		cascadeSplits[i] = l * 0.95 + u * (1.0f - 0.95);
+		float fi = (i + 1) / static_cast<float>(cascades_count);
+		float l = near_clip * pow(far_clip / near_clip, fi);
+		float u = near_clip + (far_clip - near_clip) * fi;
+		cascade_splits[i] = glm::mix(u, l, GFXOPTIONS(shadows).cascades_logarithmic_weight);
 	}
 
-	camera_projections[0] = glm::perspective(glm::radians(camera->getFov()), camera->getAspect(), nearClip, cascadeSplits[0]); // Not Swapped intentionally, reconstruct non-reverse-z projection
-	for (uint32_t i = 1; i < SHADOW_MAP_CASCADE_COUNT; i++)
+	camera_projections[0] = glm::perspective(glm::radians(camera->getFov()), camera->getAspect(), near_clip, cascade_splits[0]); // Not Swapped intentionally, reconstruct non-reverse-z projection
+	for (int i = 1; i < cascades_count; i++)
 	{
-		camera_projections[i] = glm::perspective(glm::radians(camera->getFov()), camera->getAspect(), cascadeSplits[i - 1], cascadeSplits[i]);
+		float blend_start = glm::mix(cascade_splits[i - 1], i > 1 ? cascade_splits[i - 2] : 0.0f, GFXOPTIONS(shadows).cascades_blend);
+		camera_projections[i] = glm::perspective(glm::radians(camera->getFov()), camera->getAspect(), blend_start, cascade_splits[i]);
 	}
 	
 	// Calculate orthographic projection matrix for each cascade
-	float lastSplitDist = 0.0;
-	for (uint32_t i = 0; i < SHADOW_MAP_CASCADE_COUNT; i++)
+	float last_split_dist = 0.0;
+	for (int i = 0; i < cascades_count; i++)
 	{
-		float splitDist = cascadeSplits[i];
+		float split_dist = cascade_splits[i];
 
-		glm::vec3 frustumCorners[8] = {
+		glm::vec3 frustum_corners[8] = {
 			glm::vec3(-1.0f, 1.0f, 1.0f),
 			glm::vec3(1.0f, 1.0f, 1.0f),
 			glm::vec3(1.0f, -1.0f, 1.0f),
@@ -228,34 +231,34 @@ void ShadowRenderer::update_cascades(LightComponent &light, glm::vec3 light_dir,
 		};
 
 		// Project frustum corners into world space
-		glm::mat4 invCam = glm::inverse(camera_projections[i] * camera->getView());
+		glm::mat4 inv_cam = glm::inverse(camera_projections[i] * camera->getView());
 		for (uint32_t j = 0; j < 8; j++)
 		{
-			glm::vec4 invCorner = invCam * glm::vec4(frustumCorners[j], 1.0f);
-			frustumCorners[j] = invCorner / invCorner.w;
+			glm::vec4 inv_corner = inv_cam * glm::vec4(frustum_corners[j], 1.0f);
+			frustum_corners[j] = inv_corner / inv_corner.w;
 		}
 
 		// Get frustum center
-		glm::vec3 frustumCenter = glm::vec3(0.0f);
+		glm::vec3 frustum_center = glm::vec3(0.0f);
 		for (uint32_t j = 0; j < 8; j++)
 		{
-			frustumCenter += frustumCorners[j];
+			frustum_center += frustum_corners[j];
 		}
-		frustumCenter /= 8.0f;
+		frustum_center /= 8.0f;
 
 		float radius = 0.0f;
 		for (uint32_t j = 0; j < 8; j++)
 		{
-			float distance = glm::length(frustumCorners[j] - frustumCenter);
+			float distance = glm::length(frustum_corners[j] - frustum_center);
 			radius = glm::max(radius, distance);
 		}
 		radius = std::ceil(radius * 8.0f) / 8.0f;
 
-		glm::vec3 maxExtents = glm::vec3(radius);
-		glm::vec3 minExtents = -maxExtents;
+		glm::vec3 max_extents = glm::vec3(radius);
+		glm::vec3 min_extents = -max_extents;
 
-		glm::mat4 lightViewMatrix = glm::lookAtRH(frustumCenter, frustumCenter + light_dir * radius, glm::vec3(0.0f, 1.0f, 0.0f));
-		glm::mat4 lightOrthoMatrix = glm::orthoRH(minExtents.x, maxExtents.x, minExtents.y, maxExtents.y, minExtents.z - 1.2f * radius, maxExtents.z * 1.2f);
+		glm::mat4 light_view_matrix = glm::lookAtRH(frustum_center, frustum_center + light_dir * radius, glm::vec3(0.0f, 1.0f, 0.0f));
+		glm::mat4 light_ortho_matrix = glm::orthoRH(min_extents.x, max_extents.x, min_extents.y, max_extents.y, min_extents.z - 1.2f * radius, max_extents.z * 1.2f);
 
 
 		/*
@@ -273,15 +276,15 @@ void ShadowRenderer::update_cascades(LightComponent &light, glm::vec3 light_dir,
 
 
 		// Fix shimmering
-		glm::vec2 shadow_origin = (lightOrthoMatrix * lightViewMatrix * glm::vec4(0, 0, 0, 1)) * (float)light.shadow_map_size / 2.0f;
+		glm::vec2 shadow_origin = (light_ortho_matrix * light_view_matrix * glm::vec4(0, 0, 0, 1)) * (float)light.shadow_map_size / 2.0f;
 		glm::vec2 round_offset = glm::round(shadow_origin) - shadow_origin;
 		round_offset = round_offset * 2.0f / (float)light.shadow_map_size;
-		lightOrthoMatrix[3] += glm::vec4(round_offset, 0, 0);
+		light_ortho_matrix[3] += glm::vec4(round_offset, 0, 0);
 
 		// Store split distance and matrix in cascade
-		light.cascades[i].splitDepth = splitDist;
-		light.cascades[i].viewProjMatrix = lightOrthoMatrix * lightViewMatrix;
+		light.cascades[i].splitDepth = split_dist;
+		light.cascades[i].viewProjMatrix = light_ortho_matrix * light_view_matrix;
 
-		lastSplitDist = cascadeSplits[i];
+		last_split_dist = cascade_splits[i];
 	}
 }

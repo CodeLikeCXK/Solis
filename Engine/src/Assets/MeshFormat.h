@@ -14,11 +14,12 @@ namespace MeshFormat
 static constexpr uint64_t MAGIC = 0x4853454D4E474E45ULL; // "ENGNMESH"
 static constexpr uint32_t VERSION = 2;
 static constexpr uint32_t MESHLET_VERSION = 2;
+static constexpr uint32_t TRADITIONAL_VERSION = 1;
 static constexpr uint64_t ALIGNMENT = 16;
 
 inline uint32_t calcRuntimeVersion(const ModelImportSettings &import_settings)
 {
-	uint32_t version = import_settings.meshlet_mode != MESHLET_MODE_DISABLED ? VERSION | MESHLET_VERSION << 4 : VERSION;
+	uint32_t version = import_settings.meshlet_mode != MESHLET_MODE_DISABLED ? VERSION | MESHLET_VERSION << 4 : VERSION | TRADITIONAL_VERSION << 12;
 	return version | import_settings.specular_texture_layout << 8;
 }
 

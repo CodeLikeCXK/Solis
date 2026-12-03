@@ -428,7 +428,10 @@ struct ShadowSettings
 	bool enabled = true;
 	bool ray_traced = true;
 	bool soft = true;
+	int cascades_count = 4;
 	float cascades_distance = 200.0f;
+	float cascades_logarithmic_weight = 0.95f;
+	float cascades_blend = 0.1f;
 };
 
 REFLECT_BEGIN(ShadowSettings)
@@ -436,7 +439,10 @@ REFLECT_BEGIN(ShadowSettings)
 	REFLECT_FIELD(enabled).label("Enable Shadows"),
 	REFLECT_FIELD(ray_traced).label("Ray Traced Shadows").EDIT_IF(owner.enabled),
 	REFLECT_FIELD(soft).label("Soft Shadows"),
+	REFLECT_FIELD(cascades_count).range(1.0f, 4.0f).EDIT_IF(owner.enabled && !owner.ray_traced),
 	REFLECT_FIELD(cascades_distance).range(10.0f, 3000.0f).format("%.0f m").EDIT_IF(owner.enabled && !owner.ray_traced),
+	REFLECT_FIELD(cascades_logarithmic_weight).range(0.0f, 1.0f).tooltip("0 = even splits, 1 = logarithmic splits").EDIT_IF(owner.enabled && !owner.ray_traced),
+	REFLECT_FIELD(cascades_blend).range(0.0f, 0.3f).EDIT_IF(owner.enabled && !owner.ray_traced),
 REFLECT_END()
 
 struct SSRSettings
@@ -484,7 +490,7 @@ REFLECT_BEGIN(DDGISettings)
 	REFLECT_FIELD(size).range(1.0f, 32.0f).EDIT_IF(owner.enabled),
 	REFLECT_FIELD(spacing).range(0.05f, 5.0f).format("%.2f m").EDIT_IF(owner.enabled),
 	REFLECT_CATEGORY("DDGI - Update"),
-	REFLECT_FIELD(probes_per_frame).range(16.0f, 16384.0f).logarithmic().tooltip("Must be a power of two").EDIT_IF(owner.enabled),
+	REFLECT_FIELD(probes_per_frame).range(0.0f, 16384.0f).logarithmic().tooltip("Must be a power of two").EDIT_IF(owner.enabled),
 	REFLECT_FIELD(use_relocation).EDIT_IF(owner.enabled),
 	REFLECT_FIELD(use_classification).EDIT_IF(owner.enabled),
 REFLECT_END()

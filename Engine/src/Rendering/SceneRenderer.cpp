@@ -585,7 +585,9 @@ void SceneRenderer::update(Camera *camera)
 			light_gpu.attenuation_radius = light.attenuation_radius;
 			light_gpu.angular_radius = light.getAngularRadius();
 			light_gpu.shadow_map_tex_id = Renderer::isShadowMapsEnabled() ? light.getShadowMap()->getShaderResourceView()->getBindlessIndex() : 0;
-			for (int i = 0; i < SHADOW_MAP_CASCADE_COUNT; i++)
+			light_gpu.cascades_count = GFXOPTIONS(shadows).cascades_count;
+			light_gpu.cascades_blend = GFXOPTIONS(shadows).cascades_blend;
+			for (int i = 0; i < light_gpu.cascades_count; i++)
 			{
 				light_gpu.cascade_view_projection[i] = light.getCascadeViewProj(i);
 				light_gpu.cascade_splits[i] = light.cascades[i].splitDepth;

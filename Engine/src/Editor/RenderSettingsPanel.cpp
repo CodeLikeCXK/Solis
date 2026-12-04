@@ -3,6 +3,7 @@
 #include "UI.h"
 #include "Core/Variables.h"
 #include "Rendering/Renderer.h"
+#include "Rendering/SceneRenderer.h"
 
 static bool draw_probes_per_frame(const FieldInfo &field, const char *label, void *value, void *owner)
 {
@@ -164,7 +165,7 @@ void RenderSettingsPanel::renderImGui(EditorContext &context)
 				camera.setFar(far_plane);
 
 			glm::vec3 position = camera.getPosition();
-			UI::inputFloat3("Position", position.data.data);
+			UI::inputFloat3("Position", &position.x);
 
 			ImGui::SeparatorText("Framing");
 
@@ -226,6 +227,24 @@ void RenderSettingsPanel::renderImGui(EditorContext &context)
 			UI::drawStruct(GFXOPTIONS(sky));
 			UI::drawStruct(GFXOPTIONS(shadows));
 			UI::drawStruct(GFXOPTIONS(ddgi));
+			if (scene_renderer)
+			{
+				const DDGIRenderer &ddgi_renderer = scene_renderer->getDDGIRenderer();
+				if (ddgi_renderer.isBaking())
+				{
+					float progress = ddgi_renderer.getBakeProgress();
+					ImGui::ProgressBar(progress, ImVec2(-1.0f, 0.0f), "Baking Static DDGI...");
+				} else
+				{
+					if (ImGui::Button("Bake Static DDGI"))
+						scene_renderer->requestDDGIBake();
+					ImGui::SameLine();
+					if (ImGui::Button("Reload DDGI Cache"))
+						scene_renderer->reloadDDGICache();
+					if (ddgi_renderer.isCacheLoaded())
+						ImGui::Text("Static Cache Loaded: %s", ddgi_renderer.getActiveCachePath().c_str());
+				}
+			}
 
 			ImGui::EndTabItem();
 		}

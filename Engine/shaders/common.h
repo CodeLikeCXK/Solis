@@ -1,4 +1,6 @@
 #pragma once
+#ifndef SOLIS_COMMON_H
+#define SOLIS_COMMON_H
 #include "hash.h"
 #include "bindless.h"
 
@@ -10,6 +12,11 @@
 	#define DECLARE_COHERENT_RW_BYTE_ADDRESS_BUFFER(name, id) \
 		[[vk::binding(0, 1)]] globallycoherent RWByteAddressBuffer name##_coherent[] : register(u0); \
 		static globallycoherent RWByteAddressBuffer name = name##_coherent[id];
+#elif defined(DX12_SM62_BINDLESS)
+	#define DECLARE_COHERENT_RW_STRUCTURED_BUFFER(name, type, id) \
+		globallycoherent RWStructuredBuffer<type> name = BINDLESS_COHERENT_RWSB(type, id);
+	#define DECLARE_COHERENT_RW_BYTE_ADDRESS_BUFFER(name, id) \
+		globallycoherent RWByteAddressBuffer name = BINDLESS_COHERENT_RWBAB(id);
 #else
 	#define DECLARE_COHERENT_RW_STRUCTURED_BUFFER(name, type, id) \
 		static globallycoherent RWStructuredBuffer<type> name = ResourceDescriptorHeap[id];
@@ -46,6 +53,9 @@ struct TraversalItem
 	uint getGroupClusterCount() { return ((packed >> 24u) & 0xFFu) + 1u; }
 	uint getSubCount() { return isGroup() ? getGroupClusterCount() : getNodeChildCount(); }
 };
+BINDLESS_SB_DECL(TraversalItem, 38)
+BINDLESS_RWSB_DECL(TraversalItem, 53)
+BINDLESS_COHERENT_RWSB_DECL(TraversalItem, 58)
 
 uint packNodeItem(uint child_offset, uint child_count)
 {
@@ -63,6 +73,9 @@ struct TraversalCtrl
 	uint write_counter; // next slot to write
 	uint pad;
 };
+BINDLESS_SB_DECL(TraversalCtrl, 39)
+BINDLESS_RWSB_DECL(TraversalCtrl, 54)
+BINDLESS_COHERENT_RWSB_DECL(TraversalCtrl, 59)
 
 float random(float2 uv)
 {
@@ -153,6 +166,8 @@ struct DrawIndexedIndirect
 	uint base_vertex_location;
 	uint start_instance_location;
 };
+BINDLESS_SB_DECL(DrawIndexedIndirect, 41)
+BINDLESS_RWSB_DECL(DrawIndexedIndirect, 56)
 
 struct DrawIndirect
 {
@@ -161,11 +176,15 @@ struct DrawIndirect
 	uint first_vertex;
 	uint first_instance;
 };
+BINDLESS_SB_DECL(DrawIndirect, 40)
+BINDLESS_RWSB_DECL(DrawIndirect, 55)
 
 struct DispatchIndirect
 {
 	uint3 group;
 };
+BINDLESS_SB_DECL(DispatchIndirect, 42)
+BINDLESS_RWSB_DECL(DispatchIndirect, 57)
 
 struct Material
 {
@@ -183,6 +202,7 @@ struct Material
 	uint flags;
 	uint3 pad;
 };
+BINDLESS_SB_DECL(Material, 32)
 
 #define MATERIAL_FLAG_TWO_SIDED 1u << 0
 #define MATERIAL_FLAG_DECAL 1u << 1
@@ -206,6 +226,7 @@ struct Instance
 	uint flags;
 	uint pass_mask; // pass mask in which this instance may be needed (calculated from material & component properties)
 };
+BINDLESS_SB_DECL(Instance, 33)
 
 struct Mesh
 {
@@ -230,6 +251,7 @@ struct Mesh
 	uint lod_nodes_offset; // offset in global lod_nodes buffer
 	float position_scale; // quantized positions scaler
 };
+BINDLESS_SB_DECL(Mesh, 34)
 
 #define MESH_ATTR_TANGENT (1u << 1)
 #define MESH_ATTR_UV (1u << 2)
@@ -318,33 +340,28 @@ uint getPageAddress(ByteAddressBuffer page_table, uint page_table_offset, uint l
 
 Material getMaterial(uint index)
 {
-	StructuredBuffer<Material> materials = ResourceDescriptorHeap[materials_buffer_id];
-	return materials[index];
+	return BINDLESS_SB(Material, materials_buffer_id)[index];
 }
 
 Instance getInstance(uint index)
 {
-	StructuredBuffer<Instance> instances = ResourceDescriptorHeap[instances_buffer_id];
-	return instances[index];
+	return BINDLESS_SB(Instance, instances_buffer_id)[index];
 }
 
 Mesh getMesh(uint index)
 {
-	StructuredBuffer<Mesh> meshes = ResourceDescriptorHeap[meshes_buffer_id];
-	return meshes[index];
+	return BINDLESS_SB(Mesh, meshes_buffer_id)[index];
 }
 
 Meshlet getMeshlet(uint meshlet_address)
 {
-	ByteAddressBuffer geometry = ResourceDescriptorHeap[global_meshlets_geometry_buffer_id];
-	return geometry.Load<Meshlet>(meshlet_address);
+	return BINDLESS_BAB(global_meshlets_geometry_buffer_id).Load<Meshlet>(meshlet_address);
 }
 
 template<typename T>
 T GetMeshVertexData(uint buffer_index, uint buffer_offset, uint vertex_id, uint vertex_stride)
 {
-	ByteAddressBuffer buffer = ResourceDescriptorHeap[buffer_index];
-	return buffer.Load<T>(vertex_stride * vertex_id + buffer_offset);
+	return BINDLESS_BAB(buffer_index).Load<T>(vertex_stride * vertex_id + buffer_offset);
 }
 
 template<typename T>
@@ -496,10 +513,8 @@ struct GpuLine {
 
 void addLine(float3 p0, float3 p1, float3 color, bool screen_space = false)
 {
-	RWByteAddressBuffer gpu_lines = ResourceDescriptorHeap[lines_gpu_buffer_id];
-
 	uint index;
-	gpu_lines.InterlockedAdd(0, 2, index);
+	BINDLESS_RWBAB(lines_gpu_buffer_id).InterlockedAdd(0, 2, index);
 
 	GpuLine vertex_1;
 	GpuLine vertex_2;
@@ -509,17 +524,17 @@ void addLine(float3 p0, float3 p1, float3 color, bool screen_space = false)
 
 	vertex_2.position = float4(p1, screen_space);
 	vertex_2.color = color;
-	gpu_lines.Store(4 + index * 2 * sizeof(GpuLine), vertex_1);
-	gpu_lines.Store(4 + (index * 2 + 1) * sizeof(GpuLine), vertex_2);
+	BINDLESS_RWBAB(lines_gpu_buffer_id).Store(4 + index * 2 * sizeof(GpuLine), vertex_1);
+	BINDLESS_RWBAB(lines_gpu_buffer_id).Store(4 + (index * 2 + 1) * sizeof(GpuLine), vertex_2);
 }
 
-void writePickId(uint2 pixel, float depth, uint instance_id)
+void writePickId(uint2 pixel, float depth, uint instance_id, uint depth_bias = 0)
 {
 	if (any(pixel != pick_pixel))
 		return;
 
-	RWStructuredBuffer<uint64_t> pick_buffer = ResourceDescriptorHeap[pick_buffer_id];
-	InterlockedMax(pick_buffer[0], uint64_t(asuint(depth)) << 32 | instance_id);
+	uint depth16 = clamp(uint(saturate(depth) * 65534.0f) + 1u + depth_bias, 1u, 65535u);
+	BINDLESS_RWBAB(pick_buffer_id).InterlockedMax(0, (depth16 << 16) | (instance_id & 0xFFFFu));
 }
 
 void addScreenQuad(float2 p0, float2 p1, float3 color)
@@ -707,3 +722,4 @@ float3 LinearToSRGB(float3 l) {
 float4 LinearToSRGB(float4 l) {
 	return float4(LinearToSRGB(l.rgb), l.a);
 }
+#endif

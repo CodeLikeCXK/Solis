@@ -167,7 +167,7 @@ PSOutput PSMain(VSInput input)
 			float y_pos = 0.0f;
 			float max_cascade = 6;
 
-			Texture2DArray dist_tex = ResourceDescriptorHeap[ddgi_distance_tex_id];
+			Texture2DArray dist_tex = BINDLESS_TEX2D_ARRAY(ddgi_distance_tex_id);
 			int3 dist_dim;
 			dist_tex.GetDimensions(dist_dim.x, dist_dim.y, dist_dim.z);
 
@@ -187,7 +187,7 @@ PSOutput PSMain(VSInput input)
 			}
 			y_pos += 0.03;
 
-			Texture2DArray irr_tex = ResourceDescriptorHeap[ddgi_irradiance_tex_id];
+			Texture2DArray irr_tex = BINDLESS_TEX2D_ARRAY(ddgi_irradiance_tex_id);
 			int3 irr_dim;
 			irr_tex.GetDimensions(irr_dim.x, irr_dim.y, irr_dim.z);
 
@@ -204,7 +204,7 @@ PSOutput PSMain(VSInput input)
 			}
 			y_pos += 0.03;
 
-			Texture2DArray meta_tex = ResourceDescriptorHeap[ddgi_metadata_tex_id];
+			Texture2DArray meta_tex = BINDLESS_TEX2D_ARRAY(ddgi_metadata_tex_id);
 			int3 meta_dim;
 			irr_tex.GetDimensions(meta_dim.x, meta_dim.y, meta_dim.z);
 
@@ -221,7 +221,7 @@ PSOutput PSMain(VSInput input)
 			y_pos += 0.03;
 
 			/*
-			Texture2D meta_tex = ResourceDescriptorHeap[ddgi_metadata_tex_id];
+			Texture2D meta_tex = BINDLESS_TEX2D(ddgi_metadata_tex_id);
 			int2 meta_dim;
 			meta_tex.GetDimensions(meta_dim.x, meta_dim.y);
 			float meta_aspect = float(meta_dim.x) / float(meta_dim.y);
@@ -242,7 +242,7 @@ PSOutput PSMain(VSInput input)
 		break;
 		case 15:
 		{
-			Texture2D tex = ResourceDescriptorHeap[hiz_tex_id];
+			Texture2D tex = BINDLESS_TEX2D(hiz_tex_id);
 			uint width, height, mip_count;
 			tex.GetDimensions(0, width, height, mip_count);
 			uint level = abs(sin(time)) * mip_count;
@@ -253,7 +253,7 @@ PSOutput PSMain(VSInput input)
 		break;
 		case 16:
 		{
-			Texture2D tex = ResourceDescriptorHeap[debug_tex_srv_id];
+			Texture2D tex = BINDLESS_TEX2D(debug_tex_srv_id);
 			float3 v = tex.Sample(point_wrap_sampler, uv).rgb;
 			//value = float4(v, 1);
 			value = float4(v, 1) + 0.01 * albedo;
@@ -261,7 +261,7 @@ PSOutput PSMain(VSInput input)
 		break;
 		case 17:
 		{
-			Texture2D tex = ResourceDescriptorHeap[overdraw_tex_srv_id];
+			Texture2D tex = BINDLESS_TEX2D(overdraw_tex_srv_id);
 			uint v = tex.Sample(point_wrap_sampler, uv).r;
 			//value = float4(v, 1);
 			value = float4(v / 10.0f, 0, 0, 1);

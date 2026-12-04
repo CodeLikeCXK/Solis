@@ -6,7 +6,9 @@
 #include "RHI/RHITexture.h"
 #include "DX12Texture.h"
 #include "RHI/RHIPipeline.h"
+#if SOLIS_ENABLE_PIX
 #include <WinPixEventRuntime/pix3.h>
+#endif
 #include "Utils/Math.h"
 
 void DX12CommandList::setRenderTargets(const eastl::vector<RHITexture *> &color_attachments, RHITexture *depth_attachment, int layer, int mip, bool clear, float depth_clear_value)
@@ -294,6 +296,58 @@ void DX12CommandList::copyTextureToBuffer(RHITexture *src, RHIBuffer *dst)
 	cmd_list->CopyTextureRegion(&dst_location, 0, 0, 0, &src_location, nullptr);
 }
 
+void DX12CommandList::copyTextureSliceToBuffer(RHITexture *src, uint32_t mip, uint32_t array_slice, RHIBuffer *dst, uint64_t dst_offset)
+{
+	DX12Texture *native_src_texture = (DX12Texture *)src;
+	DX12Buffer *native_dst_buffer = (DX12Buffer *)dst;
+
+	native_src_texture->transitState(this, ResourceState::COPY_SRC);
+	native_dst_buffer->transitState(this, ResourceState::COPY_DST);
+
+	D3D12_TEXTURE_COPY_LOCATION src_location{};
+	src_location.pResource = native_src_texture->getResource();
+	src_location.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+	src_location.SubresourceIndex = D3D12CalcSubresource(mip, array_slice, 0, src->getMipLevels(), src->getArrayLayers());
+
+	D3D12_TEXTURE_COPY_LOCATION dst_location{};
+	dst_location.pResource = native_dst_buffer->getResource();
+	dst_location.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+	dst_location.PlacedFootprint.Offset = dst_offset;
+	dst_location.PlacedFootprint.Footprint.Format = native_src_texture->getNativeFormat();
+	dst_location.PlacedFootprint.Footprint.Width = src->getWidth(mip);
+	dst_location.PlacedFootprint.Footprint.Height = src->getHeight(mip);
+	dst_location.PlacedFootprint.Footprint.Depth = 1;
+	dst_location.PlacedFootprint.Footprint.RowPitch = src->getBufferRowPitch();
+
+	cmd_list->CopyTextureRegion(&dst_location, 0, 0, 0, &src_location, nullptr);
+}
+
+void DX12CommandList::copyBufferToTextureSlice(RHIBuffer *src, uint64_t src_offset, RHITexture *dst, uint32_t mip, uint32_t array_slice)
+{
+	DX12Buffer *native_src_buffer = (DX12Buffer *)src;
+	DX12Texture *native_dst_texture = (DX12Texture *)dst;
+
+	native_src_buffer->transitState(this, ResourceState::COPY_SRC);
+	native_dst_texture->transitState(this, ResourceState::COPY_DST);
+
+	D3D12_TEXTURE_COPY_LOCATION dst_location{};
+	dst_location.pResource = native_dst_texture->getResource();
+	dst_location.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+	dst_location.SubresourceIndex = D3D12CalcSubresource(mip, array_slice, 0, dst->getMipLevels(), dst->getArrayLayers());
+
+	D3D12_TEXTURE_COPY_LOCATION src_location{};
+	src_location.pResource = native_src_buffer->getResource();
+	src_location.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+	src_location.PlacedFootprint.Offset = src_offset;
+	src_location.PlacedFootprint.Footprint.Format = native_dst_texture->getNativeFormat();
+	src_location.PlacedFootprint.Footprint.Width = dst->getWidth(mip);
+	src_location.PlacedFootprint.Footprint.Height = dst->getHeight(mip);
+	src_location.PlacedFootprint.Footprint.Depth = 1;
+	src_location.PlacedFootprint.Footprint.RowPitch = dst->getBufferRowPitch();
+
+	cmd_list->CopyTextureRegion(&dst_location, 0, 0, 0, &src_location, nullptr);
+}
+
 
 void DX12CommandList::beginDebugLabel(const char *label, glm::vec3 color, uint32_t line, const char* source, size_t source_size, const char* function, size_t function_size)
 {
@@ -301,7 +355,9 @@ void DX12CommandList::beginDebugLabel(const char *label, glm::vec3 color, uint32
 		auto tracy_scope = std::make_unique<tracy::D3D12ZoneScope>(DX12Utils::getNativeRHI()->tracy_ctx, line, source, source_size, function, function_size, label, strlen(label), cmd_list.Get(), true);
 		tracy_debug_label_stack.emplace_back(std::move(tracy_scope));
 	#endif
-	PIXBeginEvent(cmd_list.Get(), PIX_COLOR(color.r, color.g, color.b), label);
+	#if SOLIS_ENABLE_PIX
+		PIXBeginEvent(cmd_list.Get(), PIX_COLOR(color.r, color.g, color.b), label);
+	#endif
 }
 
 void DX12CommandList::endDebugLabel()
@@ -309,5 +365,7 @@ void DX12CommandList::endDebugLabel()
 	#ifdef TRACY_ENABLE
 		tracy_debug_label_stack.pop_back();
 	#endif
-	PIXEndEvent(cmd_list.Get());
+	#if SOLIS_ENABLE_PIX
+		PIXEndEvent(cmd_list.Get());
+	#endif
 }

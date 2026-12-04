@@ -19,6 +19,18 @@ enum class GraphicsAPI
 	DX12
 };
 
+struct RHIDeviceCaps
+{
+	bool supports_sm66_bindless = false;
+	bool supports_mesh_shaders = false;
+	bool supports_ray_tracing = false;
+	bool supports_atomic_int64 = false;
+	uint32_t wave_lane_count_min = 32;
+	uint32_t wave_lane_count_max = 32;
+	bool is_uma = false;
+	uint32_t resource_binding_tier = 0;
+};
+
 class DynamicRHI
 {
 public:
@@ -29,6 +41,7 @@ public:
 	GraphicsAPI getApiType() const { return graphics_api; }
 	bool isVulkan() const { return graphics_api == GraphicsAPI::VULKAN; }
 	bool isDX12() const { return graphics_api == GraphicsAPI::DX12; }
+	const RHIDeviceCaps &getCaps() const { return caps; }
 
 	int getFrameInFlight() const { return frame_in_flight; }
 	uint64_t getFrame() const { return frame; }
@@ -117,6 +130,7 @@ protected:
 	RHIBuffer *allocate_constant_buffer(size_t descriptor_hash, void *params_struct, size_t params_size);
 
 	GraphicsAPI graphics_api = GraphicsAPI::NONE;
+	RHIDeviceCaps caps{};
 	int frame_in_flight = 0;
 	uint64_t frame = 0;
 

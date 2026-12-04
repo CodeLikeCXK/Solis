@@ -6,12 +6,29 @@
 #include "Assets/MeshFormat.h"
 #include "Rendering/UploadManager.h"
 #include "FrameGraph/FrameGraph.h"
+#include "RHI/DynamicRHI.h"
 #include "meshoptimizer.h"
 
 namespace
 {
-constexpr uint32_t POOL_PAGE_COUNT = 8192; // 128kb * 8193 = 1 GB
-constexpr uint32_t MAX_PAGES_PER_FRAME = 64;
+uint32_t get_pool_page_count()
+{
+#if defined(_M_ARM64)
+	return 1536; // 192 MB (< 256 MB UMA geometry cache)
+#else
+	return (gDynamicRHI && gDynamicRHI->getCaps().is_uma) ? 1536u : 8192u;
+#endif
+}
+
+uint32_t get_max_pages_per_frame()
+{
+#if defined(_M_ARM64)
+	return 8;
+#else
+	return (gDynamicRHI && gDynamicRHI->getCaps().is_uma) ? 8u : 64u;
+#endif
+}
+
 constexpr uint32_t INITIAL_PAGE_CAPACITY = 65536;
 constexpr uint32_t EMPTY_SLOT = UINT32_MAX;
 
@@ -151,9 +168,10 @@ void GeometryStreaming::registerMesh(Engine::Mesh *mesh, const Engine::MeshletFi
 	// Allocate full size for pool at first need
 	if (slot_to_page.empty())
 	{
-		pool_offset = GlobalBufferCache::allocateMeshletGeometryData(POOL_PAGE_COUNT * MESHLET_PAGE_SIZE);
-		slot_to_page.resize(POOL_PAGE_COUNT, EMPTY_SLOT);
-		stats.pool_slots = POOL_PAGE_COUNT;
+		const uint32_t pool_pages = get_pool_page_count();
+		pool_offset = GlobalBufferCache::allocateMeshletGeometryData((uint64_t)pool_pages * MESHLET_PAGE_SIZE);
+		slot_to_page.resize(pool_pages, EMPTY_SLOT);
+		stats.pool_slots = pool_pages;
 	}
 
 	const eastl::vector<Engine::MeshletGeometry::Page> &pages = mesh->meshlet_data->pages;
@@ -298,7 +316,7 @@ void GeometryStreaming::process_gpu_requests(int frame)
 	}
 
 	// How much pages we can upload = min(how_much_pages_requested, how_much_slots_unused)
-	uint32_t upload_count = eastl::min(eastl::min((uint32_t)pages_to_load.size(), (uint32_t)slots.size()), MAX_PAGES_PER_FRAME);
+	uint32_t upload_count = eastl::min(eastl::min((uint32_t)pages_to_load.size(), (uint32_t)slots.size()), get_max_pages_per_frame());
 
 	// Sort first `upload_count` slots to most old used or more detailed
 	eastl::partial_sort(slots.begin(), slots.begin() + upload_count, slots.end(), [&](uint32_t slot_a, uint32_t slot_b)

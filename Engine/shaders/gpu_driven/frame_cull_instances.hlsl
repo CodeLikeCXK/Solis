@@ -10,8 +10,8 @@ cbuffer Uniforms : register(b0)
 	uint instances_pass_mask_buffer_id;
 };
 
-static StructuredBuffer<CullView> cull_views = ResourceDescriptorHeap[cull_views_buffer_id];
-static RWByteAddressBuffer pass_mask_buffer = ResourceDescriptorHeap[instances_pass_mask_buffer_id];
+#define cull_views BINDLESS_SB(CullView, cull_views_buffer_id)
+#define pass_mask_buffer BINDLESS_RWBAB(instances_pass_mask_buffer_id)
 
 uint Cull(float3 bound_center, float3 bound_extent)
 {

@@ -37,8 +37,8 @@ VertexOutput VSMain(VertexInput IN) {
 }
 
 float4 PSMain(VertexOutput IN) : SV_TARGET {
-	Texture2DArray distance_atlas = ResourceDescriptorHeap[ddgi_distance_atlas_tex_id];
-	Texture2DArray irradiance_atlas = ResourceDescriptorHeap[ddgi_irradiance_atlas_tex_id];
+	Texture2DArray distance_atlas = BINDLESS_TEX2D_ARRAY(ddgi_distance_atlas_tex_id);
+	Texture2DArray irradiance_atlas = BINDLESS_TEX2D_ARRAY(ddgi_irradiance_atlas_tex_id);
 	uint3 probe_coords = GetProbeGridCoords(volume, IN.probe_id);
 
 	if (mode == 0)

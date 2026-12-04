@@ -12,10 +12,10 @@ cbuffer Constants : register(b1)
 	uint probes_to_update_count;
 };
 
-static StructuredBuffer<uint> probes_to_update = ResourceDescriptorHeap[probes_to_update_buffer_id];
+#define probes_to_update BINDLESS_BAB(probes_to_update_buffer_id)
 
 [[vk::image_format("rgba16f")]]
-static RWTexture2DArray<float4> output_atlas = ResourceDescriptorHeap[output_atlas_tex_id];
+#define output_atlas BINDLESS_RWTEX2D_ARRAY_F4(output_atlas_tex_id)
 
 [numthreads(32, 1, 1)]
 void CS_Classification(uint3 dispatch_thread_id : SV_DispatchThreadID)
@@ -23,10 +23,10 @@ void CS_Classification(uint3 dispatch_thread_id : SV_DispatchThreadID)
 	if (dispatch_thread_id.x >= probes_to_update_count)
 		return;
 
-	uint probe_id = probes_to_update[dispatch_thread_id.x];
+	uint probe_id = probes_to_update.Load(dispatch_thread_id.x * 4);
 	uint cascade_id = GetProbeCascade(volume, probe_id);
 
-	StructuredBuffer<float4> ray_data_buffer = ResourceDescriptorHeap[ray_data_buffer_id];
+	StructuredBuffer<float4> ray_data_buffer = BINDLESS_SB_FLOAT4(ray_data_buffer_id);
 	uint backface_count = 0;
 	for (uint ray_index = 0; ray_index < volume.rays_per_probe; ray_index++)
 	{

@@ -5,7 +5,9 @@
 #include "GLFW/glfw3native.h"
 #include "Rendering/Renderer.h"
 #include "Core/Variables.h"
+#if SOLIS_ENABLE_STREAMLINE
 #include "RHI/StreamlineWrapper.h"
+#endif
 
 static void validation_callback(D3D12_MESSAGE_CATEGORY category, D3D12_MESSAGE_SEVERITY severity, D3D12_MESSAGE_ID id, LPCSTR description, void *context)
 {
@@ -21,8 +23,12 @@ static void validation_callback(D3D12_MESSAGE_CATEGORY category, D3D12_MESSAGE_S
 void DX12DynamicRHI::init()
 {
 	PROFILE_CPU_FUNCTION();
+#if SOLIS_ENABLE_STREAMLINE
 	if (engine_streamline)
 		StreamlineWrapper::init();
+#else
+	engine_streamline = false;
+#endif
 
 	// Factory
 	uint32_t flags = 0;
@@ -34,25 +40,32 @@ void DX12DynamicRHI::init()
 		if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&dc))))
 		{
 			ComPtr<ID3D12Debug6> dc6;
-			dc->QueryInterface(IID_PPV_ARGS(&dc6));
-			dc6->EnableDebugLayer();
+			if (SUCCEEDED(dc->QueryInterface(IID_PPV_ARGS(&dc6))) && dc6)
+				dc6->EnableDebugLayer();
+			else
+				dc->EnableDebugLayer();
 			//dc6->SetEnableGPUBasedValidation(true);
 			flags = DXGI_CREATE_FACTORY_DEBUG;
 		}
 
-		/*
 		ComPtr<ID3D12DeviceRemovedExtendedDataSettings> dredSettings;
-		D3D12GetDebugInterface(IID_PPV_ARGS(&dredSettings));
-
-		dredSettings->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
-		dredSettings->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
-		*/
+		if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&dredSettings))))
+		{
+			dredSettings->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
+			dredSettings->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
+		}
 	}
 	#endif
 
 	CreateDXGIFactory2(flags, IID_PPV_ARGS(&factory));
 
 	// Adapter (aka Physical Device)
+	D3D_FEATURE_LEVEL created_feature_level = D3D_FEATURE_LEVEL_12_0;
+	const D3D_FEATURE_LEVEL feature_levels[] = {
+		D3D_FEATURE_LEVEL_12_2,
+		D3D_FEATURE_LEVEL_12_1,
+		D3D_FEATURE_LEVEL_12_0
+	};
 	for (int i = 0; factory->EnumAdapters1(i, &adapter) == S_OK; i++)
 	{
 		DXGI_ADAPTER_DESC1 desc;
@@ -62,9 +75,103 @@ void DX12DynamicRHI::init()
 		if (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)
 			continue;
 
-		// Try create Device (aka Logical Device)
-		if (SUCCEEDED(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_12_2, IID_PPV_ARGS(&device))))
+		bool created = false;
+		for (D3D_FEATURE_LEVEL fl : feature_levels)
+		{
+			if (SUCCEEDED(D3D12CreateDevice(adapter.Get(), fl, IID_PPV_ARGS(&device))))
+			{
+				created_feature_level = fl;
+				created = true;
+				break;
+			}
+		}
+		if (created)
+		{
+			char adapter_name[256] = {};
+			WideCharToMultiByte(CP_UTF8, 0, desc.Description, -1, adapter_name, sizeof(adapter_name), nullptr, nullptr);
+			CORE_INFO("DX12 Adapter: {} (FeatureLevel=0x{:X})", adapter_name, (uint32_t)created_feature_level);
 			break;
+		}
+		adapter.Reset();
+	}
+	ENGINE_ASSERT_MSG(device != nullptr, "Failed to create D3D12 device");
+
+	// Query device capabilities
+	{
+		D3D12_FEATURE_DATA_SHADER_MODEL sm_data{};
+		sm_data.HighestShaderModel = D3D_SHADER_MODEL_6_6;
+		if (SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL, &sm_data, sizeof(sm_data))))
+		{
+			caps.supports_sm66_bindless = sm_data.HighestShaderModel >= D3D_SHADER_MODEL_6_6;
+		}
+
+		D3D12_FEATURE_DATA_D3D12_OPTIONS opt0{};
+		if (SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, &opt0, sizeof(opt0))))
+		{
+			caps.resource_binding_tier = (uint32_t)opt0.ResourceBindingTier;
+		}
+
+		D3D12_FEATURE_DATA_D3D12_OPTIONS1 opt1{};
+		if (SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS1, &opt1, sizeof(opt1))))
+		{
+			caps.wave_lane_count_min = opt1.WaveOps ? opt1.WaveLaneCountMin : 32;
+			caps.wave_lane_count_max = opt1.WaveOps ? opt1.WaveLaneCountMax : 32;
+		}
+
+		D3D12_FEATURE_DATA_D3D12_OPTIONS5 opt5{};
+		if (SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5, &opt5, sizeof(opt5))))
+		{
+			caps.supports_ray_tracing = opt5.RaytracingTier != D3D12_RAYTRACING_TIER_NOT_SUPPORTED;
+		}
+
+		D3D12_FEATURE_DATA_D3D12_OPTIONS7 opt7{};
+		if (SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS7, &opt7, sizeof(opt7))))
+		{
+			caps.supports_mesh_shaders = opt7.MeshShaderTier != D3D12_MESH_SHADER_TIER_NOT_SUPPORTED;
+		}
+
+		D3D12_FEATURE_DATA_D3D12_OPTIONS9 opt9{};
+		if (SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS9, &opt9, sizeof(opt9))))
+		{
+			caps.supports_atomic_int64 = opt9.AtomicInt64OnTypedResourceSupported || opt9.AtomicInt64OnGroupSharedSupported;
+		}
+
+		D3D12_FEATURE_DATA_ARCHITECTURE1 arch1{};
+		if (SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_ARCHITECTURE1, &arch1, sizeof(arch1))))
+		{
+			caps.is_uma = arch1.UMA == TRUE;
+		}
+
+		CORE_INFO("DX12 Caps: SM=0x{:X}, SM66Bindless={}, BindingTier={}, MeshShader={}, RayTracing={}, AtomicInt64={}, Wave={}-{}, UMA={}",
+			(uint32_t)sm_data.HighestShaderModel,
+			caps.supports_sm66_bindless,
+			caps.resource_binding_tier,
+			caps.supports_mesh_shaders,
+			caps.supports_ray_tracing,
+			caps.supports_atomic_int64,
+			caps.wave_lane_count_min,
+			caps.wave_lane_count_max,
+			caps.is_uma);
+
+		if (!caps.supports_ray_tracing)
+		{
+			engine_ray_tracing = false;
+			GFXOPTIONS(shadows).ray_traced = false;
+			GFXOPTIONS(shadows).cascades_count = 2;
+			GFXOPTIONS(shadows).cascades_distance = 60.0f;
+			GFXOPTIONS(ddgi).mode = DDGI_MODE_STATIC_CACHE;
+		}
+		if (!caps.supports_mesh_shaders)
+		{
+			render_meshlets_mesh_shaders = false;
+		}
+#if defined(_M_ARM64)
+		if (caps.is_uma)
+		{
+			render_meshlets_lod_distance_bias = 1.5f;
+			render_scale = 0.75f;
+		}
+#endif
 	}
 
 	#ifdef ENABLE_RHI_VALIDATION
@@ -73,34 +180,37 @@ void DX12DynamicRHI::init()
 		device->QueryInterface(IID_PPV_ARGS(&debug_device));
 
 		ComPtr<ID3D12InfoQueue1> info_queue;
-		device->QueryInterface(IID_PPV_ARGS(&info_queue));
-
-		D3D12_MESSAGE_ID deny_ids[] = {D3D12_MESSAGE_ID_CLEARRENDERTARGETVIEW_MISMATCHINGCLEARVALUE, D3D12_MESSAGE_ID_CLEARDEPTHSTENCILVIEW_MISMATCHINGCLEARVALUE};
-		D3D12_MESSAGE_SEVERITY deny_severities[] = {D3D12_MESSAGE_SEVERITY_INFO};
-		D3D12_INFO_QUEUE_FILTER filter{};
-		filter.DenyList.NumSeverities = _countof(deny_severities);
-		filter.DenyList.pSeverityList = deny_severities;
-		filter.DenyList.NumIDs = _countof(deny_ids);
-		filter.DenyList.pIDList = deny_ids;
-		info_queue->PushStorageFilter(&filter);
-
-		DWORD callback_cookie;
-		info_queue->RegisterMessageCallback(validation_callback, D3D12_MESSAGE_CALLBACK_FLAG_NONE, nullptr, &callback_cookie);
-
-		if (engine_rhi_validation_break)
+		if (SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(&info_queue))) && info_queue)
 		{
-			info_queue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, TRUE);
-			info_queue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, TRUE);
-			info_queue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, TRUE);
+			D3D12_MESSAGE_ID deny_ids[] = {D3D12_MESSAGE_ID_CLEARRENDERTARGETVIEW_MISMATCHINGCLEARVALUE, D3D12_MESSAGE_ID_CLEARDEPTHSTENCILVIEW_MISMATCHINGCLEARVALUE};
+			D3D12_MESSAGE_SEVERITY deny_severities[] = {D3D12_MESSAGE_SEVERITY_INFO};
+			D3D12_INFO_QUEUE_FILTER filter{};
+			filter.DenyList.NumSeverities = _countof(deny_severities);
+			filter.DenyList.pSeverityList = deny_severities;
+			filter.DenyList.NumIDs = _countof(deny_ids);
+			filter.DenyList.pIDList = deny_ids;
+			info_queue->PushStorageFilter(&filter);
+
+			DWORD callback_cookie;
+			info_queue->RegisterMessageCallback(validation_callback, D3D12_MESSAGE_CALLBACK_FLAG_NONE, nullptr, &callback_cookie);
+
+			if (engine_rhi_validation_break)
+			{
+				info_queue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, TRUE);
+				info_queue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, TRUE);
+				info_queue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, TRUE);
+			}
 		}
 	}
 	#endif
 
+#if SOLIS_ENABLE_STREAMLINE
 	if (engine_streamline)
 	{
 		streamline.init();
 		dlss_upscaler.init();
 	}
+#endif
 
 	// Allocator
 	D3D12MA::ALLOCATOR_DESC allocatorDesc = {};
@@ -158,17 +268,22 @@ void DX12DynamicRHI::init()
 	command_signature_desc.pArgumentDescs = indirect_arguments;
 	device->CreateCommandSignature(&command_signature_desc, nullptr, IID_PPV_ARGS(&dispatch_command_signature));
 
-	indirect_arguments[0].Type = D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH_MESH;
-	command_signature_desc.ByteStride = sizeof(D3D12_DISPATCH_MESH_ARGUMENTS);
-	command_signature_desc.NumArgumentDescs = 1;
-	command_signature_desc.pArgumentDescs = indirect_arguments;
-	device->CreateCommandSignature(&command_signature_desc, nullptr, IID_PPV_ARGS(&dispatch_mesh_command_signature));
+	if (caps.supports_mesh_shaders)
+	{
+		indirect_arguments[0].Type = D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH_MESH;
+		command_signature_desc.ByteStride = sizeof(D3D12_DISPATCH_MESH_ARGUMENTS);
+		command_signature_desc.NumArgumentDescs = 1;
+		command_signature_desc.pArgumentDescs = indirect_arguments;
+		device->CreateCommandSignature(&command_signature_desc, nullptr, IID_PPV_ARGS(&dispatch_mesh_command_signature));
+	}
 
 	// Create pipeline statistics
+	const size_t stats_size = caps.supports_mesh_shaders ? sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS1) : sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS);
+	const D3D12_QUERY_HEAP_TYPE stats_heap_type = caps.supports_mesh_shaders ? D3D12_QUERY_HEAP_TYPE_PIPELINE_STATISTICS1 : D3D12_QUERY_HEAP_TYPE_PIPELINE_STATISTICS;
 	for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
 	{
 		D3D12_QUERY_HEAP_DESC query_heap_desc{};
-		query_heap_desc.Type = D3D12_QUERY_HEAP_TYPE_PIPELINE_STATISTICS1;
+		query_heap_desc.Type = stats_heap_type;
 		query_heap_desc.Count = 1;
 		device->CreateQueryHeap(&query_heap_desc, IID_PPV_ARGS(&pipeline_statistics_queries[i].query_heap));
 
@@ -177,7 +292,7 @@ void DX12DynamicRHI::init()
 
 		D3D12_RESOURCE_DESC resource_desc{};
 		resource_desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-		resource_desc.Width = sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS1);
+		resource_desc.Width = stats_size;
 		resource_desc.Height = 1;
 		resource_desc.DepthOrArraySize = 1;
 		resource_desc.MipLevels = 1;
@@ -202,8 +317,10 @@ void DX12DynamicRHI::init()
 void DX12DynamicRHI::shutdown()
 {
 	TracyD3D12Destroy(tracy_ctx);
+#if SOLIS_ENABLE_STREAMLINE
 	dlss_upscaler.shutdown();
 	StreamlineWrapper::shutdown();
+#endif
 
 	release_gpu_resources(UINT64_MAX);
 	gDynamicRHI->getBindlessResources()->cleanup();
@@ -389,8 +506,12 @@ void DX12DynamicRHI::prepareRenderCall()
 		D3D12_GPU_DESCRIPTOR_HANDLE srv_bindless_gpu_handle(cbv_srv_uav_heap->getHandle(0).getGpuHandle());
 		D3D12_GPU_DESCRIPTOR_HANDLE sampler_bindless_gpu_handle(samplers_heap->getHandle(0).getGpuHandle());
 
-		setRootDescriptorTable(binding_info.srv_bindless, srv_bindless_gpu_handle);
-		setRootDescriptorTable(binding_info.samplers_bindless, sampler_bindless_gpu_handle);
+		if (binding_info.srv_bindless >= 0)
+			setRootDescriptorTable(binding_info.srv_bindless, srv_bindless_gpu_handle);
+		if (binding_info.uav_bindless >= 0)
+			setRootDescriptorTable(binding_info.uav_bindless, srv_bindless_gpu_handle);
+		if (binding_info.samplers_bindless >= 0)
+			setRootDescriptorTable(binding_info.samplers_bindless, sampler_bindless_gpu_handle);
 	}
 
 	is_buffers_dirty = false;
@@ -430,15 +551,17 @@ void DX12DynamicRHI::beginFrame()
 		cbv_srv_uav_additional_heap->releaseFrame(frame - MAX_FRAMES_IN_FLIGHT);
 	}
 
-	cmd_lists[frame_in_flight]->cmd_list->BeginQuery(pipeline_statistics_queries[frame_in_flight].query_heap.Get(), D3D12_QUERY_TYPE_PIPELINE_STATISTICS1, 0);
+	const D3D12_QUERY_TYPE stats_query_type = caps.supports_mesh_shaders ? D3D12_QUERY_TYPE_PIPELINE_STATISTICS1 : D3D12_QUERY_TYPE_PIPELINE_STATISTICS;
+	cmd_lists[frame_in_flight]->cmd_list->BeginQuery(pipeline_statistics_queries[frame_in_flight].query_heap.Get(), stats_query_type, 0);
 }
 
 void DX12DynamicRHI::endFrame()
 {
 	PROFILE_CPU_FUNCTION();
 
-	cmd_lists[frame_in_flight]->cmd_list->EndQuery(pipeline_statistics_queries[frame_in_flight].query_heap.Get(), D3D12_QUERY_TYPE_PIPELINE_STATISTICS1, 0);
-	cmd_lists[frame_in_flight]->cmd_list->ResolveQueryData(pipeline_statistics_queries[frame_in_flight].query_heap.Get(), D3D12_QUERY_TYPE_PIPELINE_STATISTICS1, 0, 1, pipeline_statistics_queries[frame_in_flight].readback_buffer.Get(), 0);
+	const D3D12_QUERY_TYPE stats_query_type = caps.supports_mesh_shaders ? D3D12_QUERY_TYPE_PIPELINE_STATISTICS1 : D3D12_QUERY_TYPE_PIPELINE_STATISTICS;
+	cmd_lists[frame_in_flight]->cmd_list->EndQuery(pipeline_statistics_queries[frame_in_flight].query_heap.Get(), stats_query_type, 0);
+	cmd_lists[frame_in_flight]->cmd_list->ResolveQueryData(pipeline_statistics_queries[frame_in_flight].query_heap.Get(), stats_query_type, 0, 1, pipeline_statistics_queries[frame_in_flight].readback_buffer.Get(), 0);
 
 	gDynamicRHI->getCmdList()->close();
 
@@ -455,24 +578,77 @@ void DX12DynamicRHI::endFrame()
 
 	advance_frame_in_flight(frame_fence_value);
 
-	// Read pipeline statistics
-	D3D12_QUERY_DATA_PIPELINE_STATISTICS1 stats;
-	D3D12_RANGE read_range = { 0, sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS1) };
-	void* mapped_data = nullptr;
-	if (SUCCEEDED(pipeline_statistics_queries[frame_in_flight].readback_buffer->Map(0, &read_range, &mapped_data)))
+	HRESULT removed_reason = device->GetDeviceRemovedReason();
+	if (FAILED(removed_reason))
 	{
-		memcpy(&stats, mapped_data, sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS1));
-		D3D12_RANGE write_range = { 0, 0 };
-		pipeline_statistics_queries[frame_in_flight].readback_buffer->Unmap(0, &write_range);
+		CORE_ERROR("DX12 Device Removed! Reason=0x{:X}", (uint32_t)removed_reason);
+		ComPtr<ID3D12DeviceRemovedExtendedData> dred;
+		if (SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(&dred))))
+		{
+			D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT ab{};
+			if (SUCCEEDED(dred->GetAutoBreadcrumbsOutput(&ab)))
+			{
+				for (const D3D12_AUTO_BREADCRUMB_NODE *node = ab.pHeadAutoBreadcrumbNode; node; node = node->pNext)
+				{
+					UINT last = node->pLastBreadcrumbValue ? *node->pLastBreadcrumbValue : 0;
+					CORE_ERROR("DRED Node: BreadcrumbCount={}, LastCompleted={}", node->BreadcrumbCount, last);
+					for (UINT i = 0; i < node->BreadcrumbCount && i < last + 8; i++)
+					{
+						if (i + 8 >= last)
+							CORE_ERROR("  Op[{}]: {} (completed={})", i, (int)node->pCommandHistory[i], i < last);
+					}
+				}
+			}
+			D3D12_DRED_PAGE_FAULT_OUTPUT pf{};
+			if (SUCCEEDED(dred->GetPageFaultAllocationOutput(&pf)) && pf.PageFaultVA != 0)
+			{
+				CORE_ERROR("DRED PageFaultVA=0x{:X}", pf.PageFaultVA);
+			}
+		}
+		fflush(stderr);
+	}
 
-		gpu_statistics.input_assembly_vertices = stats.IAVertices;
-		gpu_statistics.input_assembly_primitives = stats.IAPrimitives;
-		gpu_statistics.vertex_shader_invocations = stats.VSInvocations;
-		gpu_statistics.clipping_invocations = stats.CInvocations;
-		gpu_statistics.clipping_primitives = stats.CPrimitives;
-		gpu_statistics.fragment_shader_invocations = stats.PSInvocations;
-		gpu_statistics.compute_shader_invocations = stats.CSInvocations;
-		gpu_statistics.mesh_shader_invocations = stats.MSInvocations;
+	// Read pipeline statistics
+	if (caps.supports_mesh_shaders)
+	{
+		D3D12_QUERY_DATA_PIPELINE_STATISTICS1 stats{};
+		D3D12_RANGE read_range = { 0, sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS1) };
+		void* mapped_data = nullptr;
+		if (SUCCEEDED(pipeline_statistics_queries[frame_in_flight].readback_buffer->Map(0, &read_range, &mapped_data)))
+		{
+			memcpy(&stats, mapped_data, sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS1));
+			D3D12_RANGE write_range = { 0, 0 };
+			pipeline_statistics_queries[frame_in_flight].readback_buffer->Unmap(0, &write_range);
+
+			gpu_statistics.input_assembly_vertices = stats.IAVertices;
+			gpu_statistics.input_assembly_primitives = stats.IAPrimitives;
+			gpu_statistics.vertex_shader_invocations = stats.VSInvocations;
+			gpu_statistics.clipping_invocations = stats.CInvocations;
+			gpu_statistics.clipping_primitives = stats.CPrimitives;
+			gpu_statistics.fragment_shader_invocations = stats.PSInvocations;
+			gpu_statistics.compute_shader_invocations = stats.CSInvocations;
+			gpu_statistics.mesh_shader_invocations = stats.MSInvocations;
+		}
+	} else
+	{
+		D3D12_QUERY_DATA_PIPELINE_STATISTICS stats{};
+		D3D12_RANGE read_range = { 0, sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS) };
+		void* mapped_data = nullptr;
+		if (SUCCEEDED(pipeline_statistics_queries[frame_in_flight].readback_buffer->Map(0, &read_range, &mapped_data)))
+		{
+			memcpy(&stats, mapped_data, sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS));
+			D3D12_RANGE write_range = { 0, 0 };
+			pipeline_statistics_queries[frame_in_flight].readback_buffer->Unmap(0, &write_range);
+
+			gpu_statistics.input_assembly_vertices = stats.IAVertices;
+			gpu_statistics.input_assembly_primitives = stats.IAPrimitives;
+			gpu_statistics.vertex_shader_invocations = stats.VSInvocations;
+			gpu_statistics.clipping_invocations = stats.CInvocations;
+			gpu_statistics.clipping_primitives = stats.CPrimitives;
+			gpu_statistics.fragment_shader_invocations = stats.PSInvocations;
+			gpu_statistics.compute_shader_invocations = stats.CSInvocations;
+			gpu_statistics.mesh_shader_invocations = 0;
+		}
 	}
 
 	cbv_srv_uav_heap->finishFrame(frame);

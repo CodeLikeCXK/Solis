@@ -129,7 +129,11 @@ void ShadowRenderer::addShadowMapPasses(FrameGraph &fg, uint32_t max_draw_calls_
 				view.hiz = GFXRID_ID(CascadeHiZ, (uint32_t)shadow.light_entity);
 				view.hiz_description = hiz_description;
 				view.layer = cascade;
+#if defined(_M_ARM64)
+				view.use_two_pass_occlusion = false;
+#else
 				view.use_two_pass_occlusion = true;
+#endif
 				view.depth_func = CompareFunc::LESS_EQUAL;
 				view.depth_clip = false;
 				view.cull_mode = CullMode::NONE;

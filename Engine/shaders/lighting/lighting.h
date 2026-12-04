@@ -25,11 +25,11 @@ struct Light
 	float cascades_blend;
 	uint2 pad;
 };
+BINDLESS_SB_DECL(Light, 35)
 
 Light getLight(uint index)
 {
-	StructuredBuffer<Light> lights = ResourceDescriptorHeap[lights_buffer_id];
-	return lights[index];
+	return BINDLESS_SB(Light, lights_buffer_id)[index];
 }
 
 int getCascadeIndex(Light light, float depth)
@@ -109,7 +109,7 @@ float getCubeViewDepth(float3 frag_to_light)
 
 float getPointShadow(Light light, float3 position, float3 N)
 {
-	TextureCube shadow_map = ResourceDescriptorHeap[light.shadow_map_tex_id];
+	TextureCube shadow_map = BINDLESS_TEXCUBE(light.shadow_map_tex_id);
 	uint shadow_map_width, shadow_map_height;
 	shadow_map.GetDimensions(shadow_map_width, shadow_map_height);
 
@@ -142,7 +142,7 @@ float getPointShadow(Light light, float3 position, float3 N)
 #define SOFT_SHADOWS
 float sampleShadowCascade(Light light, int layer, float3 position, float3 N, float noise)
 {
-	Texture2DArray shadow_map = ResourceDescriptorHeap[light.shadow_map_tex_id];
+	Texture2DArray shadow_map = BINDLESS_TEX2D_ARRAY(light.shadow_map_tex_id);
 
 	uint tex_levels, tex_width, tex_height;
 	shadow_map.GetDimensions(tex_width, tex_height, tex_levels);

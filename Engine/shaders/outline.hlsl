@@ -18,8 +18,8 @@ cbuffer Constants : register(b0)
 	uint scene_depth_tex_id;
 };
 
-static Texture2D outline_depth_texture = ResourceDescriptorHeap[outline_depth_tex_id];
-static Texture2D scene_depth_texture = ResourceDescriptorHeap[scene_depth_tex_id];
+#define outline_depth_texture BINDLESS_TEX2D(outline_depth_tex_id)
+#define scene_depth_texture BINDLESS_TEX2D(scene_depth_tex_id)
 
 struct VSInput
 {

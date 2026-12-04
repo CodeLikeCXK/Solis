@@ -1,5 +1,5 @@
 workspace "Solis"
-	architecture "x64"
+	platforms { "x64", "ARM64" }
 	startproject "Engine"
 
 	configurations
@@ -14,9 +14,19 @@ workspace "Solis"
 		"MultiProcessorCompile"
 	}
 
+	filter "platforms:x64"
+		architecture "x64"
+
+	filter "platforms:ARM64"
+		architecture "ARM64"
+		editandcontinue "Off"
+		debugformat "c7"
+
+	filter {}
+
 outputdir = "%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}"
 
-VULKAN_SDK = os.getenv("VULKAN_SDK")
+VULKAN_SDK = os.getenv("VULKAN_SDK") or ""
 
 IncludeDir = {}
 IncludeDir["EABase"] = "vendor/EABase/include/Common"
@@ -155,7 +165,6 @@ project "Engine"
 
 	libdirs
 	{
-		"%{IncludeDir.WinPixRuntime}/lib",
 		"%{LibDir.Compressonator}"
 	}
 
@@ -163,9 +172,6 @@ project "Engine"
 	{
 		"EASTL",
 		"GLFW",
-		"%{LibDir.Vulkan}/vulkan-1.lib",
-		"%{LibDir.Vulkan}/shaderc_shared.lib",
-		"%{LibDir.Vulkan}/spirv-cross-c-shared.lib",
 		"d3d12.lib",
 		"dxgi.lib",
 		"dxguid.lib",
@@ -177,8 +183,6 @@ project "Engine"
 		"ImGuizmo",
 		"YamlCpp",
 		"Dwmapi",
-		"PhysX",
-		"WinPixEventRuntime.lib",
 	}
 
 	defines
@@ -186,6 +190,57 @@ project "Engine"
 		"YAML_CPP_STATIC_DEFINE",
 		"PX_PHYSX_STATIC_LIB"
 	}
+
+	filter "platforms:x64"
+		defines
+		{
+			"SOLIS_ENABLE_VULKAN=1",
+			"SOLIS_ENABLE_PHYSX=1",
+			"SOLIS_ENABLE_COMPRESSONATOR=1",
+			"SOLIS_ENABLE_PIX=1",
+			"SOLIS_ENABLE_STREAMLINE=1",
+			"SOLIS_ENABLE_AGILITY_SDK=1",
+			"SOLIS_ENABLE_RTXDI=1"
+		}
+		libdirs
+		{
+			"%{IncludeDir.WinPixRuntime}/lib"
+		}
+		links
+		{
+			"%{LibDir.Vulkan}/vulkan-1.lib",
+			"%{LibDir.Vulkan}/shaderc_shared.lib",
+			"%{LibDir.Vulkan}/spirv-cross-c-shared.lib",
+			"PhysX",
+			"WinPixEventRuntime.lib",
+		}
+
+	filter "platforms:ARM64"
+		defines
+		{
+			"SOLIS_ENABLE_VULKAN=0",
+			"SOLIS_ENABLE_PHYSX=0",
+			"SOLIS_ENABLE_COMPRESSONATOR=0",
+			"SOLIS_ENABLE_PIX=0",
+			"SOLIS_ENABLE_STREAMLINE=0",
+			"SOLIS_ENABLE_AGILITY_SDK=0",
+			"SOLIS_ENABLE_RTXDI=0"
+		}
+		removefiles
+		{
+			"%{prj.name}/src/RHI/Vulkan/**",
+			"%{prj.name}/src/imgui/imgui_impl_vulkan.*",
+			"%{prj.name}/src/RHI/StreamlineWrapper.*",
+			"%{prj.name}/src/RHI/DLSSUpscaler.*",
+			"%{prj.name}/src/RHI/DX12/DX12Streamline.*",
+			"%{prj.name}/src/Renderers/RTXDIRenderer.*",
+			"%{prj.name}/src/Renderers/NRDDenoiser.*",
+			"%{IncludeDir.SPIRV_Reflect}/spirv_reflect.cpp",
+			"vendor/rtxdi/Source/**",
+			"vendor/nrd/Source/**",
+		}
+
+	filter {}
 
 	filter "files:vendor/rtxdi/**.cpp"
 		flags { "NoPCH" }
@@ -214,7 +269,7 @@ project "Engine"
 	filter "files:vendor/tinyexr/**.cpp"
 		flags { "NoPCH" }
 
-	filter "system:windows"
+	filter { "system:windows", "platforms:x64" }
 		systemversion "latest"
 		-- Agility SDK
 		copy_file_to_target_dir("%{wks.location}%{IncludeDir.DirectX}/../dlls/D3D12", "D3D12/", "D3D12Core.dll")
@@ -225,16 +280,21 @@ project "Engine"
 		copy_file_to_target_dir("%{wks.location}%{IncludeDir.WinPixRuntime}/dlls/", "/", "WinPixEventRuntime.dll")
 		-- Streamline, optional
 		if os.isdir("vendor/streamline/bin/x64/development") then
-			filter { "system:windows", "configurations:not Release" }
+			filter { "system:windows", "platforms:x64", "configurations:not Release" }
 				copy_dir_to_target_dir("%{wks.location}vendor/streamline/bin/x64/development", "NVStreamline/")
-			filter { "system:windows", "configurations:Release" }
+			filter { "system:windows", "platforms:x64", "configurations:Release" }
 				copy_dir_to_target_dir("%{wks.location}vendor/streamline/bin/x64/production", "NVStreamline/")
 			filter "system:windows"
 		else
 			print("Streamline binaries not found in vendor/streamline/bin/x64/development, DLSS will be unavailable")
 		end
 
-	filter "configurations:Debug"
+	filter { "system:windows", "platforms:ARM64" }
+		systemversion "latest"
+		copy_file_to_target_dir("C:/Program Files (x86)/Windows Kits/10/bin/10.0.26100.0/arm64", "/", "dxcompiler.dll")
+		copy_file_to_target_dir("C:/Program Files (x86)/Windows Kits/10/bin/10.0.26100.0/arm64", "/", "dxil.dll")
+
+	filter { "platforms:x64", "configurations:Debug" }
 		editandcontinue "On"
 		symbols "On"
 		defines
@@ -247,7 +307,16 @@ project "Engine"
 			"Compressonator_MTd.lib",
 		}
 
-	filter "configurations:Fast Debug"
+	filter { "platforms:ARM64", "configurations:Debug" }
+		editandcontinue "Off"
+		symbols "On"
+		defines
+		{
+			"DEBUG",
+			"_DEBUG"
+		}
+
+	filter { "platforms:x64", "configurations:Fast Debug" }
 		editandcontinue "Off"
 		symbols "On"
 		defines
@@ -260,7 +329,16 @@ project "Engine"
 			"Compressonator_MTd.lib",
 		}
 
-	filter "configurations:Release"
+	filter { "platforms:ARM64", "configurations:Fast Debug" }
+		editandcontinue "Off"
+		symbols "On"
+		defines
+		{
+			"TRACY_ENABLE",
+			"TRACY_ON_DEMAND"
+		}
+
+	filter { "platforms:x64", "configurations:Release" }
 		optimize "On"
 		defines
 		{
@@ -272,3 +350,14 @@ project "Engine"
 		{
 			"Compressonator_MT.lib",
 		}
+
+	filter { "platforms:ARM64", "configurations:Release" }
+		optimize "On"
+		defines
+		{
+			"TRACY_ENABLE",
+			"TRACY_ON_DEMAND",
+			"NDEBUG"
+		}
+
+	filter {}

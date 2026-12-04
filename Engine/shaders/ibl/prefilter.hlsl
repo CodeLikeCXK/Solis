@@ -9,8 +9,8 @@ cbuffer Constants : register(b0)
     uint samples_count;
 }
 
-static RWTexture2DArray<float4> output_texture = ResourceDescriptorHeap[output_tex_id];
-static TextureCube input_texture = ResourceDescriptorHeap[input_tex_id];
+#define output_texture BINDLESS_RWTEX2D_ARRAY_F4(output_tex_id)
+#define input_texture BINDLESS_TEXCUBE(input_tex_id)
 
 float RadicalInverse_VdC(uint bits) 
 {

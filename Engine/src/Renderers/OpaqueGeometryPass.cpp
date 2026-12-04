@@ -8,7 +8,6 @@
 
 namespace
 {
-constexpr uint32_t MAX_MESHLETS_PER_FRAME = 1 << 23;
 constexpr uint32_t TRADITIONAL_CULLING_THREADGROUP_SIZE = 32;
 }
 
@@ -109,11 +108,7 @@ void OpaqueGeometryPass::render_meshlets(FrameGraph &fg, const RenderView &view,
 		if (render_meshlets_mesh_shaders)
 			builder.readIndirectArgsBuffer(GFXRID_ID(DispatchMeshIndirectArgs, view.view_id));
 		else
-		{
 			builder.readIndirectArgsBuffer(GFXRID_ID(MeshletDrawArgs, view.view_id));
-			builder.readIndirectArgsBuffer(GFXRID_ID(MeshletDrawCount, view.view_id));
-			builder.readVertexBuffer(GFXRID_ID(DrawCallsInstances, view.view_id));
-		}
 	},
 	[view, targets, clear](const RenderPassResources &resources, RHICommandList *cmd_list)
 	{
@@ -121,9 +116,6 @@ void OpaqueGeometryPass::render_meshlets(FrameGraph &fg, const RenderView &view,
 		for (const Target &color : targets.color)
 			color_textures.push_back(resources.getTexture(color.name));
 		RHITexture *depth = resources.getTexture(targets.depth.name);
-
-		if (!render_meshlets_mesh_shaders)
-			cmd_list->setVertexBuffer(resources.getBuffer(GFXRID_ID(DrawCallsInstances, view.view_id)), 0, sizeof(uint32_t), 0);
 
 		cmd_list->setRenderTargets(color_textures, depth, targets.layer, 0, clear, view.getDepthClear());
 
@@ -133,7 +125,6 @@ void OpaqueGeometryPass::render_meshlets(FrameGraph &fg, const RenderView &view,
 		} else
 		{
 			VertexInputsDescription inputs;
-			inputs.inputs.push_back({"INSTANCE_ID", 0, Format::R32_UINT, true});
 			gGlobalPipeline->setupGraphicsPipeline(cmd_list, view.shaders.meshlet_vertex_shader, view.shaders.pixel_shader, inputs, false, true, view.cull_mode);
 		}
 		gGlobalPipeline->setBlendState(view.blend);
@@ -158,7 +149,7 @@ void OpaqueGeometryPass::render_meshlets(FrameGraph &fg, const RenderView &view,
 		if (render_meshlets_mesh_shaders)
 			cmd_list->dispatchMeshIndirect(resources.getBuffer(GFXRID_ID(DispatchMeshIndirectArgs, view.view_id)), 1);
 		else
-			cmd_list->drawIndirect(resources.getBuffer(GFXRID_ID(MeshletDrawArgs, view.view_id)), MAX_MESHLETS_PER_FRAME, resources.getBuffer(GFXRID_ID(MeshletDrawCount, view.view_id)));
+			cmd_list->drawIndirect(resources.getBuffer(GFXRID_ID(MeshletDrawArgs, view.view_id)), 1);
 
 		cmd_list->resetRenderTargets();
 	});

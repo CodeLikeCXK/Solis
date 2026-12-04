@@ -11,12 +11,15 @@ struct CullView
 	bool near_clip;
 	uint pad;
 };
+BINDLESS_SB_DECL(CullView, 36)
 
 struct MeshletCandidate
 {
 	uint instance_id;
 	uint meshlet_address;
 };
+BINDLESS_SB_DECL(MeshletCandidate, 37)
+BINDLESS_RWSB_DECL(MeshletCandidate, 52)
 
 void transformBoundBox(inout float3 bound_center, inout float3 bound_extent, float4x4 world_transform)
 {

@@ -8,8 +8,8 @@ cbuffer Uniforms : register(b0)
     uint convert_reverse_z; // for first mip converting
 };
 
-static RWTexture2D<float> output_texture = ResourceDescriptorHeap[output_tex_id];
-static Texture2D depth_texture = ResourceDescriptorHeap[depth_tex_id];
+#define output_texture BINDLESS_RWTEX2D_F1(output_tex_id)
+#define depth_texture BINDLESS_TEX2D(depth_tex_id)
 
 // HiZ always stores standard-z
 [numthreads(THREADGROUP_SIZE, THREADGROUP_SIZE, 1)]

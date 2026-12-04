@@ -6,8 +6,12 @@
 
 void PostProcessingRenderer::addPasses(FrameGraph &fg)
 {
+	bool has_upscale = Renderer::isUpscalerActive() ||
+		Renderer::getRenderWidth() != Renderer::getOutputWidth() ||
+		Renderer::getRenderHeight() != Renderer::getOutputHeight();
+
 	last_output = GFXRID(FinalNoPostTexture);
-	if (Renderer::isUpscalerActive())
+	if (has_upscale)
 		last_output = GFXRID(UpscaledColor);
 
 	addTonemapLutPass(fg);
@@ -20,7 +24,7 @@ void PostProcessingRenderer::addPasses(FrameGraph &fg)
 		addFilmPass(fg);
 	} else
 	{
-		if (GFXOPTIONS(ssr).enabled && !Renderer::isUpscalerActive())
+		if (GFXOPTIONS(ssr).enabled && !has_upscale)
 			last_output = GFXRID(SSR);
 
 		if (GFXOPTIONS(bloom).enabled)

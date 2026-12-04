@@ -16,10 +16,14 @@ static const float MAX_BLOOM_VALUE = 65000.0;
 static const float LUMINANCE_LIMIT = 50.0;
 static const float BORDER_FADE_SIZE = 0.1;
 
-static Texture2D input_texture = ResourceDescriptorHeap[input_tex_id];
+#define input_texture BINDLESS_TEX2D(input_tex_id)
 
+#ifdef VULKAN
 [[vk::image_format("r11g11b10f")]]
 static RWTexture2D<float3> output_texture = ResourceDescriptorHeap[output_tex_id];
+#else
+#define output_texture BINDLESS_RWTEX2D_F3(output_tex_id)
+#endif
 
 // 13-tap downsample
 float3 downsample13(float2 uv)

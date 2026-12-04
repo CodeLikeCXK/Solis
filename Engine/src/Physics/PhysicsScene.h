@@ -17,7 +17,9 @@ public:
 	void draw_debug(DebugRenderer *debug_renderer);
 private:
 	Scene *scene;
+#if SOLIS_ENABLE_PHYSX
 	physx::PxScene *px_scene = nullptr;
 	eastl::unordered_map<entt::entity, physx::PxRigidActor *> entity_body;
+#endif
 };
 

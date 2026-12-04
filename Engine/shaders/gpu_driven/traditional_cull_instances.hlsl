@@ -15,11 +15,11 @@ cbuffer Uniforms : register(b0)
 	uint current_pass_mask;
 };
 
-static StructuredBuffer<CullView> cull_views = ResourceDescriptorHeap[cull_views_buffer_id];
-static RWStructuredBuffer<DrawIndexedIndirect> draw_args = ResourceDescriptorHeap[draw_args_buffer_id];
-static RWByteAddressBuffer draw_count = ResourceDescriptorHeap[draw_count_buffer_id];
-static RWByteAddressBuffer draw_instances = ResourceDescriptorHeap[draw_instances_buffer_id];
-static ByteAddressBuffer pass_mask_buffer = ResourceDescriptorHeap[instances_pass_mask_buffer_id];
+#define cull_views BINDLESS_SB(CullView, cull_views_buffer_id)
+#define draw_args BINDLESS_RWSB(DrawIndexedIndirect, draw_args_buffer_id)
+#define draw_count BINDLESS_RWBAB(draw_count_buffer_id)
+#define draw_instances BINDLESS_RWBAB(draw_instances_buffer_id)
+#define pass_mask_buffer BINDLESS_BAB(instances_pass_mask_buffer_id)
 
 [numthreads(THREADGROUP_SIZE, 1, 1)]
 void CSMain(uint3 dispatchID : SV_DispatchThreadID)

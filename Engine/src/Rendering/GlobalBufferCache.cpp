@@ -176,7 +176,10 @@ GlobalBufferCache::MeshGlobalOffsets GlobalBufferCache::getMeshOffsets(size_t me
 uint64_t GlobalBufferCache::addMeshletLodGroupData(LODGroup *data, uint32_t count, RHICommandList *cmd_list)
 {
 	if (!lod_groups.isInitialized())
-		lod_groups.init(3'000'000 * sizeof(LODGroup), BufferUsage::SHADER_RESOURCE, "LOD Groups");
+	{
+		const uint64_t max_elements = (gDynamicRHI && gDynamicRHI->getCaps().is_uma) ? 512'000ull : 3'000'000ull;
+		lod_groups.init(max_elements * sizeof(LODGroup), BufferUsage::SHADER_RESOURCE, "LOD Groups");
+	}
 	uint64_t byte_offset = lod_groups.add(data, count * sizeof(LODGroup), cmd_list);
 	return byte_offset == UINT64_MAX ? UINT64_MAX : byte_offset / sizeof(LODGroup);
 }
@@ -184,7 +187,10 @@ uint64_t GlobalBufferCache::addMeshletLodGroupData(LODGroup *data, uint32_t coun
 uint64_t GlobalBufferCache::addLodNodeData(LodNode *data, uint32_t count, RHICommandList *cmd_list)
 {
 	if (!lod_nodes.isInitialized())
-		lod_nodes.init(3'000'000 * sizeof(LodNode), BufferUsage::SHADER_RESOURCE, "LOD Nodes");
+	{
+		const uint64_t max_elements = (gDynamicRHI && gDynamicRHI->getCaps().is_uma) ? 512'000ull : 3'000'000ull;
+		lod_nodes.init(max_elements * sizeof(LodNode), BufferUsage::SHADER_RESOURCE, "LOD Nodes");
+	}
 	uint64_t byte_offset = lod_nodes.add(data, count * sizeof(LodNode), cmd_list);
 	return byte_offset == UINT64_MAX ? UINT64_MAX : byte_offset / sizeof(LodNode);
 }
@@ -192,7 +198,15 @@ uint64_t GlobalBufferCache::addLodNodeData(LodNode *data, uint32_t count, RHICom
 void GlobalBufferCache::init_geometry()
 {
 	if (!geometry.isInitialized())
-		geometry.init(1024ull * 1024 * 1024 * 1.5, BufferUsage::VERTEX | BufferUsage::INDEX | BufferUsage::SHADER_RESOURCE, "Global Meshlet Geometry", false);
+	{
+		uint64_t geom_budget = 1024ull * 1024 * 1024 * 3 / 2;
+		if (gDynamicRHI && gDynamicRHI->getCaps().is_uma)
+			geom_budget = 256ull * 1024 * 1024;
+#if defined(_M_ARM64)
+		geom_budget = std::min(geom_budget, 256ull * 1024 * 1024);
+#endif
+		geometry.init(geom_budget, BufferUsage::VERTEX | BufferUsage::INDEX | BufferUsage::SHADER_RESOURCE, "Global Meshlet Geometry", false);
+	}
 }
 
 uint64_t GlobalBufferCache::addMeshletGeometryData(const void *data, uint32_t size, RHICommandList *cmd_list)

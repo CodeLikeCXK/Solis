@@ -14,7 +14,7 @@ void DefferedCompositeRenderer::addPasses(FrameGraph &fg)
 		builder.createTexture(GFXRID(CompositeIndirectAmbient), Renderer::getRenderWidth(), Renderer::getRenderHeight(), Format::R16G16B16A16_SFLOAT);
 		builder.writeTexture(GFXRID(CompositeIndirectAmbient));
 
-		builder.createTexture(GFXRID(CompositeIndirectSpecular), Renderer::getRenderWidth(), Renderer::getRenderHeight(), Format::R32G32B32A32_SFLOAT);
+		builder.createTexture(GFXRID(CompositeIndirectSpecular), Renderer::getRenderWidth(), Renderer::getRenderHeight(), Format::R16G16B16A16_SFLOAT);
 		builder.writeTexture(GFXRID(CompositeIndirectSpecular));
 
 		builder.readTexture(GFXRID(DiffuseLight));
@@ -97,7 +97,7 @@ void DefferedCompositeRenderer::addPasses(FrameGraph &fg)
 	fg.addCallbackPass("Deferred Composite Pass",
 	[&](RenderPassBuilder &builder)
 	{
-		builder.createTexture(GFXRID(FinalNoPostTexture), Renderer::getRenderWidth(),  Renderer::getRenderHeight(), Format::R32G32B32A32_SFLOAT);
+		builder.createTexture(GFXRID(FinalNoPostTexture), Renderer::getRenderWidth(),  Renderer::getRenderHeight(), Format::R16G16B16A16_SFLOAT);
 		builder.writeTexture(GFXRID(FinalNoPostTexture));
 
 		builder.readTexture(GFXRID(CompositeIndirectAmbient));

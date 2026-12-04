@@ -216,24 +216,35 @@ struct DispatchIndirect
 	uint32_t group_z;
 };
 
-struct DDGICascadeGPU
+struct alignas(16) DDGICascadeGPU
 {
-	glm::vec4 min;
-	glm::vec4 spacing;
+	alignas(16) glm::vec4 min;
+	alignas(16) glm::vec4 spacing;
 };
 
-struct DDGIVolumeGPU
+struct alignas(16) DDGIVolumeGPU
 {
-	glm::vec3 origin;
-	glm::ivec4 size;
-	glm::vec3 spacing;
+	alignas(16) glm::vec3 origin;
+#if defined(_M_ARM64)
+	float _pad0 = 0.0f;
+#endif
+	alignas(16) glm::ivec4 size;
+	alignas(16) glm::vec3 spacing;
+#if defined(_M_ARM64)
+	float _pad2 = 0.0f;
+#endif
 	float use_relocation;
 	float use_classification;
 	uint32_t cascades_count;
-	DDGICascadeGPU cascades[5];
+	alignas(16) DDGICascadeGPU cascades[5];
 	uint32_t rays_per_probe;
 	uint32_t getProbesCount() const { return size.x * size.y * size.z * cascades_count; }
 };
+static_assert(offsetof(DDGIVolumeGPU, size) == 16);
+static_assert(offsetof(DDGIVolumeGPU, spacing) == 32);
+static_assert(offsetof(DDGIVolumeGPU, use_relocation) == 48);
+static_assert(offsetof(DDGIVolumeGPU, cascades) == 64);
+static_assert(offsetof(DDGIVolumeGPU, rays_per_probe) == 224);
 
 struct FrameConstants
 {
@@ -256,9 +267,11 @@ struct FrameConstants
 	uint32_t lines_gpu_buffer_id = 0;
 	uint32_t soft_shadows = 0;
 	uint32_t pick_buffer_id = 0;
-	glm::uvec2 pick_pixel{};
-	DDGIVolumeGPU ddgi_volume{};
+	alignas(8) glm::uvec2 pick_pixel{};
+	alignas(16) DDGIVolumeGPU ddgi_volume{};
 };
+static_assert(offsetof(FrameConstants, pick_pixel) == 80);
+static_assert(offsetof(FrameConstants, ddgi_volume) == 96);
 
 struct PassConstants
 {

@@ -18,7 +18,9 @@ public:
 #define CORE_WARN(...) Log::getCoreLogger()->warn(__VA_ARGS__);
 #define CORE_ERROR(...) Log::getCoreLogger()->error(__VA_ARGS__);
 #define CORE_CRITICAL(...) Log::getCoreLogger()->critical(__VA_ARGS__);
+#if SOLIS_ENABLE_VULKAN
 #define CHECK_ERROR(f) if(##f != VK_SUCCESS) {__debugbreak(); }
+#endif
 
 
 template<>

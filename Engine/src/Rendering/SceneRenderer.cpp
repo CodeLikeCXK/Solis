@@ -61,6 +61,9 @@ void SceneRenderer::setScene(Ref<Scene> scene)
 	instances_table.reset();
 	meshes_table.reset();
 
+	ddgi_renderer.clearCache();
+	ddgi_scene_dirty = true;
+
 	if (!scene)
 		return;
 
@@ -385,8 +388,9 @@ void SceneRenderer::render(Camera *camera, RHITextureRef result_texture, const V
 
 	if (sky_renderer.isDirty())
 	{
-		uint32_t irradiance_samples = GFXOPTIONS(sky).mode == SKY_MODE_PROCEDURAL ? 64 : 4096;
-		uint32_t prefilter_samples = GFXOPTIONS(sky).mode == SKY_MODE_PROCEDURAL ? 64 : 4096;
+		uint32_t max_ibl_samples = gDynamicRHI->getCaps().is_uma ? 128u : 4096u;
+		uint32_t irradiance_samples = GFXOPTIONS(sky).mode == SKY_MODE_PROCEDURAL ? 64u : max_ibl_samples;
+		uint32_t prefilter_samples = GFXOPTIONS(sky).mode == SKY_MODE_PROCEDURAL ? 64u : max_ibl_samples;
 		irradiance_renderer.addPass(frame_graph, irradiance_samples);
 		prefilter_renderer.addPass(frame_graph, prefilter_samples);
 	}
@@ -440,9 +444,11 @@ void SceneRenderer::render_deferred(Camera *camera, FrameGraph &frame_graph)
 
 	{
 		// Lighting
+#if SOLIS_ENABLE_RTXDI
 		if (Renderer::isRTXDIEnabled())
 			rtxdi_renderer.addPasses(frame_graph, lights_layout);
 		else
+#endif
 			defferred_lighting_renderer.renderLights(frame_graph, lights.size());
 
 		deffered_composite_renderer.addPasses(frame_graph);
@@ -481,7 +487,7 @@ void SceneRenderer::render_path_traced(Camera *camera, FrameGraph &frame_graph)
 
 void SceneRenderer::add_screenshot_passes(FrameGraph &frame_graph)
 {
-	if (!Renderer::isScreenshotFrame())
+	if (ddgi_renderer.isBaking() || !Renderer::isScreenshotFrame())
 		return;
 
 	std::filesystem::path directory = AssetManager::getAssetsRoot() / "screenshots";
@@ -631,9 +637,6 @@ void SceneRenderer::update(Camera *camera)
 		old_lights_table.setArray(0, eastl::span<const LightGPU>(old_lights.data(), old_lights.size()));
 		light_index_mapping_table.setArray(0, eastl::span<const uint32_t>(light_index_mapping.data(), light_index_mapping.size()));
 
-		if (Renderer::isDDGIEnabled())
-			ddgi_renderer.update();
-
 		static bool last_render_lighting_only = render_lighting_only;
 		if (last_render_lighting_only != render_lighting_only)
 		{
@@ -690,6 +693,30 @@ void SceneRenderer::update(Camera *camera)
 
 		indirect_draw_calls_max_count = instances_table.getMaxUsedSlot();
 		scene->clearDirty();
+
+		if (ddgi_bake || ddgi_bake_requested)
+		{
+			ddgi_bake = false;
+			ddgi_bake_requested = false;
+			ddgi_scene_dirty = false;
+			eastl::hash_map<entt::entity, uint32_t> material_bases;
+			for (const auto &kv : entity_instances)
+				material_bases[kv.first] = kv.second.start;
+			ddgi_renderer.startBake(scene.getReference(), material_bases, get_ddgi_cache_path());
+		} else if (ddgi_scene_dirty)
+		{
+			ddgi_scene_dirty = false;
+			eastl::string cache_path = get_ddgi_cache_path();
+			if (!cache_path.empty() && std::filesystem::exists(cache_path.c_str()) && ddgi_enabled.get() != 0)
+			{
+				ddgi_renderer.loadCache(cache_path);
+				if (ddgi_enabled.get() < 0 && !GFXOPTIONS(ddgi).enabled)
+					GFXOPTIONS(ddgi).enabled = true;
+			}
+		}
+
+		if (Renderer::isDDGIEnabled() || ddgi_renderer.isBaking())
+			ddgi_renderer.update();
 
 		if (Renderer::isSelectionOutlineEnabled() && has_pass_instances(PASS_MASK_OUTLINE))
 		{
@@ -834,6 +861,26 @@ void SceneRenderer::update(Camera *camera)
 
 	Renderer::setPassConstants(pass_constants);
 	gDynamicRHI->setConstantBufferDataPerFrame(33, &pass_constants, sizeof(pass_constants));
+}
+
+eastl::string SceneRenderer::get_ddgi_cache_path() const
+{
+	if (!ddgi_cache_path.get().empty())
+		return ddgi_cache_path.get();
+	if (scene && !scene->getSourcePath().empty())
+	{
+		std::filesystem::path p(scene->getSourcePath().c_str());
+		p.replace_extension(".ddgi.bin");
+		return eastl::string(p.string().c_str());
+	}
+	return "assets/cache/default.ddgi.bin";
+}
+
+void SceneRenderer::reloadDDGICache()
+{
+	eastl::string path = get_ddgi_cache_path();
+	if (ddgi_renderer.loadCache(path))
+		GFXOPTIONS(ddgi).enabled = true;
 }
 
 void SceneRenderer::gpu_frame_cull(FrameGraph &frame_graph)

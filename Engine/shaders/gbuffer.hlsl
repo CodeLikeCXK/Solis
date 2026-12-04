@@ -10,9 +10,9 @@
 #define VISUALIZE_TBN 0
 #define FORCE_IMPLICIT_TANGENTS 0
 
-struct VertexInput
+struct MeshletVertexInput
 {
-	uint instance_id : INSTANCE_ID;
+	uint instance_id : SV_InstanceID;
 	uint vertex_id : SV_VertexID;
 };
 
@@ -63,7 +63,7 @@ PixelInput transformVertex(RawVertexData raw_vertex, Instance instance, uint att
 	return output;
 }
 
-static ByteAddressBuffer lod_groups_buffer = ResourceDescriptorHeap[global_meshlets_lod_groups_buffer_id];
+#define lod_groups_buffer BINDLESS_BAB(global_meshlets_lod_groups_buffer_id)
 
 [NumThreads(32, 1, 1)]
 [OutputTopology("triangle")]
@@ -98,9 +98,16 @@ void MSMainMeshlet(uint group_index : SV_GroupIndex, uint group_id : SV_GroupID,
 		indices[j] = loadMeshletTriangle(j, draw);
 }
 
-PixelInput VSMainMeshlet(VertexInput IN)
+PixelInput VSMainMeshlet(MeshletVertexInput IN)
 {
 	MeshletDraw draw = fetchMeshletDraw(IN.instance_id);
+	if (IN.vertex_id >= draw.meshlet.getTriangleCount() * 3)
+	{
+		PixelInput o = (PixelInput)0;
+		o.position = float4(asfloat(0x7FC00000), asfloat(0x7FC00000), asfloat(0x7FC00000), 1.0);
+		return o;
+	}
+
 	uint local_vertex_id = loadMeshletIndex(IN.vertex_id, draw);
 
 	RawVertexData raw_vertex = loadMeshletVertex(local_vertex_id, draw);
@@ -232,7 +239,7 @@ DecalOutput PSMainDecal(PixelInput IN)
 	output.color = float4(albedo.rgb, write_albedo ? albedo.a : 0.0);
 	#if PICKING
 		if (albedo.a >= 0.3)
-			writePickId(uint2(IN.position.xy), asfloat(asuint(IN.position.z) + 1), IN.instance_id);
+			writePickId(uint2(IN.position.xy), IN.position.z, IN.instance_id, 1);
 	#endif
 
 	output.shading = 0.0;

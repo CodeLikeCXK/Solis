@@ -48,11 +48,11 @@ cbuffer Uniforms : register(b0)
 [numthreads(1, 1, 1)]
 void CSGenerateDrawCalls(uint3 dispatchID : SV_DispatchThreadID)
 {
-    RWByteAddressBuffer gpu_lines = ResourceDescriptorHeap[lines_gpu_buffer_id];
+    RWByteAddressBuffer gpu_lines = BINDLESS_RWBAB(lines_gpu_buffer_id);
     uint lines_count = gpu_lines.Load(0);
     gpu_lines.Store(0, 0);
 
-    RWStructuredBuffer<DrawIndirect> draw_args = ResourceDescriptorHeap[lines_draw_args_buffer_id];
+    RWStructuredBuffer<DrawIndirect> draw_args = BINDLESS_RWSB(DrawIndirect, lines_draw_args_buffer_id);
     draw_args[0] = (DrawIndirect)0;
     draw_args[0].vertex_count_per_instance = 2 * lines_count;
     draw_args[0].instance_count = 1;
@@ -62,7 +62,7 @@ VSOutput VSGpuLines(uint vertex_id : SV_VertexID)
 {
     VSOutput output;
 
-    ByteAddressBuffer gpu_lines = ResourceDescriptorHeap[lines_gpu_buffer_id];
+    ByteAddressBuffer gpu_lines = BINDLESS_BAB(lines_gpu_buffer_id);
     GpuLine input = gpu_lines.Load<GpuLine>(4 + vertex_id * sizeof(GpuLine));
 
     bool is_screenspace = input.position.a > 0;

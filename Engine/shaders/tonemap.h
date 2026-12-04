@@ -18,7 +18,7 @@ float3 logToLinear(float3 log_color)
 
 float3 sampleTonemapLut(uint lut_tex_id, float3 linear_color)
 {
-	Texture3D lut = ResourceDescriptorHeap[lut_tex_id];
+	Texture3D lut = BINDLESS_TEX3D(lut_tex_id);
 	float3 texel = linearToLog(linear_color) * (TONEMAP_LUT_SIZE - 1.0);
 	float3 uvw = (texel + 0.5) / TONEMAP_LUT_SIZE;
 	return lut.SampleLevel(linear_clamp_sampler, uvw, 0).rgb;

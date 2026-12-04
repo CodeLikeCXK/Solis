@@ -11,8 +11,12 @@ cbuffer Constants : register(b1)
 	uint reset_classification;
 };
 
+#ifdef VULKAN
 [[vk::image_format("rgba16f")]]
 static RWTexture2DArray<float4> metadata_atlas = ResourceDescriptorHeap[metadata_atlas_tex_id];
+#else
+#define metadata_atlas BINDLESS_RWTEX2D_ARRAY_F4(metadata_atlas_tex_id)
+#endif
 
 [numthreads(32, 1, 1)]
 void CS_ResetMetadata(uint3 dispatch_thread_id : SV_DispatchThreadID)

@@ -27,8 +27,9 @@ public:
 		eastl::vector<ConstantBufferInfo> constant_buffers;
 		eastl::vector<ConstantBufferInfo> acceleration_structures;
 
-		int srv_bindless;
-		int samplers_bindless;
+		int srv_bindless = -1;
+		int uav_bindless = -1;
+		int samplers_bindless = -1;
 	};
 	static eastl::vector<CD3DX12_ROOT_PARAMETER1> getRootParameters(const eastl::fixed_vector<RHIShader *, 3> &shaders, BindingInfo &binding_info);
 

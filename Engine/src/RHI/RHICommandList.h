@@ -42,6 +42,8 @@ public:
 	virtual void copyBuffer(RHIBuffer *src, RHIBuffer *dst, uint64_t src_offset, uint64_t dst_offset, uint64_t size) = 0;
 	virtual void copyTexture(RHITexture *src, RHITexture *dst) = 0;
 	virtual void copyTextureToBuffer(RHITexture *src, RHIBuffer *dst) = 0;
+	virtual void copyTextureSliceToBuffer(RHITexture *src, uint32_t mip, uint32_t array_slice, RHIBuffer *dst, uint64_t dst_offset) = 0;
+	virtual void copyBufferToTextureSlice(RHIBuffer *src, uint64_t src_offset, RHITexture *dst, uint32_t mip, uint32_t array_slice) = 0;
 	virtual void clearBuffer(RHIBuffer *buffer, uint32_t value) = 0;
 	virtual void clearTexture(RHITexture *texture, const glm::vec4 &color) = 0;
 

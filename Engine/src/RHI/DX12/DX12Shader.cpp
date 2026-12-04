@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "DX12Shader.h"
 #include "RHI/DynamicRHI.h"
+#include "RHI/BindlessResources.h"
 
 
 DX12Shader::DX12Shader(const eastl::wstring &path, ShaderType type, eastl::string entry_point, eastl::vector<eastl::pair<const char *, const char *>> defines)
@@ -133,14 +134,14 @@ eastl::vector<CD3DX12_ROOT_PARAMETER1> DX12Shader::getRootParameters(const eastl
 						{
 							bindings.push_back(bind_desc);
 						}
-					} else if (bind_desc.Type == D3D_SIT_STRUCTURED)
+					} else if (bind_desc.Type == D3D_SIT_STRUCTURED || bind_desc.Type == D3D_SIT_BYTEADDRESS)
 					{
 						auto &bindings = srv_by_space[bind_desc.Space];
 						if (!isDefined(bindings, bind_desc.BindPoint))
 						{
 							bindings.push_back(bind_desc);
 						}
-					} else if (bind_desc.Type == D3D_SIT_UAV_RWTYPED || bind_desc.Type == D3D_SIT_UAV_RWSTRUCTURED)
+					} else if (bind_desc.Type == D3D_SIT_UAV_RWTYPED || bind_desc.Type == D3D_SIT_UAV_RWSTRUCTURED || bind_desc.Type == D3D_SIT_UAV_RWBYTEADDRESS)
 					{
 						auto &bindings = uav_by_space[bind_desc.Space];
 						if (!isDefined(bindings, bind_desc.BindPoint))
@@ -199,14 +200,14 @@ eastl::vector<CD3DX12_ROOT_PARAMETER1> DX12Shader::getRootParameters(const eastl
 					{
 						bindings.push_back(bind_desc);
 					}
-				} else if (bind_desc.Type == D3D_SIT_STRUCTURED)
+				} else if (bind_desc.Type == D3D_SIT_STRUCTURED || bind_desc.Type == D3D_SIT_BYTEADDRESS)
 				{
 					auto &bindings = srv_by_space[bind_desc.Space];
 					if (!isDefined(bindings, bind_desc.BindPoint))
 					{
 						bindings.push_back(bind_desc);
 					}
-				} else if (bind_desc.Type == D3D_SIT_UAV_RWTYPED || bind_desc.Type == D3D_SIT_UAV_RWSTRUCTURED)
+				} else if (bind_desc.Type == D3D_SIT_UAV_RWTYPED || bind_desc.Type == D3D_SIT_UAV_RWSTRUCTURED || bind_desc.Type == D3D_SIT_UAV_RWBYTEADDRESS)
 				{
 					auto &bindings = uav_by_space[bind_desc.Space];
 					if (!isDefined(bindings, bind_desc.BindPoint))
@@ -230,7 +231,7 @@ eastl::vector<CD3DX12_ROOT_PARAMETER1> DX12Shader::getRootParameters(const eastl
 
 	static eastl::vector<CD3DX12_DESCRIPTOR_RANGE1> descriptor_ranges;
 
-	descriptor_ranges.reserve(1000);
+	descriptor_ranges.reserve(4096);
 	descriptor_ranges.clear();
 
 	// Create descriptor ranges for continuous register blocks
@@ -323,28 +324,58 @@ eastl::vector<CD3DX12_ROOT_PARAMETER1> DX12Shader::getRootParameters(const eastl
 	addDescriptorTables(sampler_by_space, D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER, binding_info.samplers_table);
 
 	// Bindless
-	const int BINDLESS_COUNT = 100'000 / 2;
-	D3D12_DESCRIPTOR_RANGE_FLAGS flags = D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE;
+	if (gDynamicRHI->getCaps().supports_sm66_bindless)
 	{
-		CD3DX12_DESCRIPTOR_RANGE1 &range = descriptor_ranges.emplace_back();
-		range.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, BINDLESS_COUNT, 0, 1, flags);
+		D3D12_DESCRIPTOR_RANGE_FLAGS flags = D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE;
+		{
+			CD3DX12_DESCRIPTOR_RANGE1 &range = descriptor_ranges.emplace_back();
+			range.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, MAX_BINDLESS_RESOURCES, 0, 1, flags);
 
-		CD3DX12_ROOT_PARAMETER1 param;
-		param.InitAsDescriptorTable(1, &range, D3D12_SHADER_VISIBILITY_ALL);
+			CD3DX12_ROOT_PARAMETER1 param;
+			param.InitAsDescriptorTable(1, &range, D3D12_SHADER_VISIBILITY_ALL);
 
-		binding_info.srv_bindless = params.size();
-		params.push_back(param);
-	}
+			binding_info.srv_bindless = params.size();
+			params.push_back(param);
+		}
 
+		{
+			CD3DX12_DESCRIPTOR_RANGE1 &range = descriptor_ranges.emplace_back();
+			range.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER, MAX_BINDLESS_SAMPLERS, 0, 1, flags);
+
+			CD3DX12_ROOT_PARAMETER1 param;
+			param.InitAsDescriptorTable(1, &range, D3D12_SHADER_VISIBILITY_ALL);
+
+			binding_info.samplers_bindless = params.size();
+			params.push_back(param);
+		}
+	} else
 	{
-		CD3DX12_DESCRIPTOR_RANGE1 &range = descriptor_ranges.emplace_back();
-		range.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER, BINDLESS_COUNT, 0, 1, flags);
+		auto addBindlessSpaceTable = [&params](const eastl::map<int, eastl::vector<D3D12_SHADER_INPUT_BIND_DESC>> &bindings_map, D3D12_DESCRIPTOR_RANGE_TYPE range_type, UINT num_descriptors, D3D12_DESCRIPTOR_RANGE_FLAGS range_flags, int &out_root_param)
+		{
+			size_t range_start_idx = descriptor_ranges.size();
+			UINT range_count = 0;
+			for (const auto &[space, bindings] : bindings_map)
+			{
+				if (space < 1 || bindings.empty())
+					continue;
 
-		CD3DX12_ROOT_PARAMETER1 param;
-		param.InitAsDescriptorTable(1, &range, D3D12_SHADER_VISIBILITY_ALL);
+				CD3DX12_DESCRIPTOR_RANGE1 &range = descriptor_ranges.emplace_back();
+				range.Init(range_type, num_descriptors, 0, space, range_flags, 0);
+				range_count++;
+			}
 
-		binding_info.samplers_bindless = params.size();
-		params.push_back(param);
+			if (range_count > 0)
+			{
+				CD3DX12_ROOT_PARAMETER1 param;
+				param.InitAsDescriptorTable(range_count, &descriptor_ranges[range_start_idx], D3D12_SHADER_VISIBILITY_ALL);
+				out_root_param = params.size();
+				params.push_back(param);
+			}
+		};
+
+		addBindlessSpaceTable(srv_by_space, D3D12_DESCRIPTOR_RANGE_TYPE_SRV, MAX_BINDLESS_RESOURCES, D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE | D3D12_DESCRIPTOR_RANGE_FLAG_DATA_VOLATILE, binding_info.srv_bindless);
+		addBindlessSpaceTable(uav_by_space, D3D12_DESCRIPTOR_RANGE_TYPE_UAV, MAX_BINDLESS_RESOURCES, D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE | D3D12_DESCRIPTOR_RANGE_FLAG_DATA_VOLATILE, binding_info.uav_bindless);
+		addBindlessSpaceTable(sampler_by_space, D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER, MAX_BINDLESS_SAMPLERS, D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE, binding_info.samplers_bindless);
 	}
 
 	return params;

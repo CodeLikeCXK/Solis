@@ -13,11 +13,15 @@ cbuffer Constants : register(b0)
 	int resolution_scale;
 };
 
-static Texture2D<float> view_depth_texture = ResourceDescriptorHeap[view_depth_tex_id];
-static Texture2D normal_texture = ResourceDescriptorHeap[normal_tex_id];
-static Texture2D sampling_noise = ResourceDescriptorHeap[sampling_noise_tex_id];
+#define view_depth_texture BINDLESS_TEX2D_F1(view_depth_tex_id)
+#define normal_texture BINDLESS_TEX2D(normal_tex_id)
+#define sampling_noise BINDLESS_TEX2D(sampling_noise_tex_id)
+#ifdef VULKAN
 [[vk::image_format("r8")]]
 static RWTexture2D<float> output_texture = ResourceDescriptorHeap[output_tex_id];
+#else
+#define output_texture BINDLESS_RWTEX2D_F1(output_tex_id)
+#endif
 
 static int2 resolution = getScaledRenderResolution(resolution_scale);
 

@@ -1,24 +1,31 @@
 #include "pch.h"
 #include "ImGuiWrapper.h"
+#if SOLIS_ENABLE_VULKAN
 #include "imgui/imgui_impl_vulkan.h"
+#endif
 #include "imgui/imgui_impl_dx12.h"
 #include "imgui/imgui_impl_glfw.h"
 #include "Editor/UI.h"
 #include "Rendering/Renderer.h"
 #include "Core/Platform.h"
 #include "Core/Input.h"
+#if SOLIS_ENABLE_VULKAN
 #include "RHI/Vulkan/VulkanDynamicRHI.h"
 #include "RHI/Vulkan/VulkanUtils.h"
+#endif
 #include "RHI/DX12/DX12DynamicRHI.h"
 
 #define MAX_UNUSED_SET_FRAMES 10
 
+#if SOLIS_ENABLE_VULKAN
 VkDescriptorPool ImGuiWrapper::descriptor_pool;
 eastl::unordered_map<VkImageView, ImGuiWrapper::DescriptorSetUsage> ImGuiWrapper::image_view_to_descriptor_set;
+#endif
 eastl::unordered_map<SIZE_T, ImTextureID> ImGuiWrapper::dx12_frame_texture_cache;
 
 void ImGuiWrapper::init(GLFWwindow *window)
 {
+#if SOLIS_ENABLE_VULKAN
 	if (gDynamicRHI->isVulkan())
 	{
 		// create descriptor pool for IMGUI
@@ -68,6 +75,7 @@ void ImGuiWrapper::init(GLFWwindow *window)
 		init_info.PipelineRenderingCreateInfo = pipeline_rendering_create_info;
 		ImGui_ImplVulkan_Init(&init_info);
 	} else
+#endif
 	{
 		ImGui::CreateContext();
 		ImGui_ImplGlfw_InitForOther(window, true);
@@ -82,11 +90,13 @@ void ImGuiWrapper::init(GLFWwindow *window)
 
 void ImGuiWrapper::shutdown()
 {
+#if SOLIS_ENABLE_VULKAN
 	if (gDynamicRHI->isVulkan())
 	{
 		ImGui_ImplVulkan_Shutdown();
 		vkDestroyDescriptorPool(VulkanUtils::getNativeRHI()->device->logicalHandle, descriptor_pool, nullptr);
 	} else
+#endif
 	{
 		ImGui_ImplDX12_Shutdown();
 	}
@@ -105,6 +115,7 @@ void ImGuiWrapper::begin()
 	else
 		ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
 
+#if SOLIS_ENABLE_VULKAN
 	if (gDynamicRHI->isVulkan())
 	{
 		eastl::vector<VkImageView> deleted_keys;
@@ -121,6 +132,7 @@ void ImGuiWrapper::begin()
 			image_view_to_descriptor_set.erase(key);
 		ImGui_ImplVulkan_NewFrame();
 	} else
+#endif
 	{
 		dx12_frame_texture_cache.clear();
 		ImGui_ImplDX12_NewFrame();
@@ -134,11 +146,13 @@ void ImGuiWrapper::render(RHICommandList *cmd_list)
 {
 	ImGui::Render();
 
+#if SOLIS_ENABLE_VULKAN
 	if (gDynamicRHI->isVulkan())
 	{
 		auto native_cmd_list = static_cast<VulkanCommandList *>(cmd_list);
 		ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), native_cmd_list->cmd_buffer);
 	} else
+#endif
 	{
 		auto *rhi = (DX12DynamicRHI *)gDynamicRHI;
 		auto native_cmd_list = static_cast<DX12CommandList *>(cmd_list);
@@ -151,6 +165,7 @@ void ImGuiWrapper::render(RHICommandList *cmd_list)
 
 ImTextureID ImGuiWrapper::getTextureId(RHITextureRef tex, uint32_t mip, uint32_t layer)
 {
+#if SOLIS_ENABLE_VULKAN
 	if (gDynamicRHI->isVulkan())
 	{
 		VulkanTexture *native_texture = (VulkanTexture *)tex.getReference();
@@ -172,6 +187,7 @@ ImTextureID ImGuiWrapper::getTextureId(RHITextureRef tex, uint32_t mip, uint32_t
 		image_view_to_descriptor_set[image_view] = set_usage;
 		return (ImTextureID)set_usage.set;
 	} else
+#endif
 	{
 		auto *rhi = (DX12DynamicRHI *)gDynamicRHI;
 		DX12Texture *native_texture = (DX12Texture *)tex.getReference();

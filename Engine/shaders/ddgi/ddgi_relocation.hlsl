@@ -12,10 +12,14 @@ cbuffer Constants : register(b1)
 	uint probes_to_update_count;
 };
 
-static StructuredBuffer<uint> probes_to_update = ResourceDescriptorHeap[probes_to_update_buffer_id];
+#define probes_to_update BINDLESS_BAB(probes_to_update_buffer_id)
 
+#ifdef VULKAN
 [[vk::image_format("rgba16f")]]
 static RWTexture2DArray<float4> output_atlas = ResourceDescriptorHeap[output_atlas_tex_id];
+#else
+#define output_atlas BINDLESS_RWTEX2D_ARRAY_F4(output_atlas_tex_id)
+#endif
 
 struct CSInput
 {
@@ -31,7 +35,7 @@ void CS_Relocate(CSInput input)
 	if (input.dispatch_thread_id.x >= probes_to_update_count)
 		return;
 
-	uint probe_id = probes_to_update[input.dispatch_thread_id.x];
+	uint probe_id = probes_to_update.Load(input.dispatch_thread_id.x * 4);
 	uint cascade_id = GetProbeCascade(volume, probe_id);
 
 	DDGICascade cascade = volume.cascades[cascade_id];
@@ -46,7 +50,7 @@ void CS_Relocate(CSInput input)
 
 	uint rays_count = volume.rays_per_probe;
 
-	StructuredBuffer<float4> ray_data_buffer = ResourceDescriptorHeap[ray_data_buffer_id];
+	StructuredBuffer<float4> ray_data_buffer = BINDLESS_SB_FLOAT4(ray_data_buffer_id);
 	for (uint ray_index = 0; ray_index < rays_count; ray_index++)
 	{
 		uint ray_data_index = GetRayDataIndex(input.dispatch_thread_id.x, ray_index, volume);

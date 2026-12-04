@@ -16,13 +16,17 @@ DX12Pipeline::DX12Pipeline(ID3D12Device *device, const PipelineDescription &desc
 
 	// Allow input layout and deny unnecessary access to certain pipeline stages.
 	D3D12_ROOT_SIGNATURE_FLAGS rootSignatureFlags =
-		D3D12_ROOT_SIGNATURE_FLAG_CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED | // For ResourceDescriptorHeap access
-		D3D12_ROOT_SIGNATURE_FLAG_SAMPLER_HEAP_DIRECTLY_INDEXED | // For SamplerDescriptorHeap access
 		D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT |
 		D3D12_ROOT_SIGNATURE_FLAG_DENY_HULL_SHADER_ROOT_ACCESS |
 		D3D12_ROOT_SIGNATURE_FLAG_DENY_DOMAIN_SHADER_ROOT_ACCESS |
 		D3D12_ROOT_SIGNATURE_FLAG_DENY_GEOMETRY_SHADER_ROOT_ACCESS;// |
 	//D3D12_ROOT_SIGNATURE_FLAG_DENY_PIXEL_SHADER_ROOT_ACCESS;
+
+	if (gDynamicRHI->getCaps().supports_sm66_bindless)
+	{
+		rootSignatureFlags |= D3D12_ROOT_SIGNATURE_FLAG_CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED | // For ResourceDescriptorHeap access
+							  D3D12_ROOT_SIGNATURE_FLAG_SAMPLER_HEAP_DIRECTLY_INDEXED;      // For SamplerDescriptorHeap access
+	}
 
 	// Root signature should come from shader reflection
 
@@ -53,8 +57,18 @@ DX12Pipeline::DX12Pipeline(ID3D12Device *device, const PipelineDescription &desc
 	ComPtr<ID3DBlob> root_signature_blob;
 	ComPtr<ID3DBlob> error_blob;
 	HRESULT res = D3DX12SerializeVersionedRootSignature(&root_signature_desc, feature_data.HighestVersion, &root_signature_blob, &error_blob);
+	if (FAILED(res))
+	{
+		CORE_ERROR("Failed to serialize DX12 root signature: {}", error_blob ? (const char *)error_blob->GetBufferPointer() : "unknown error");
+		return;
+	}
 	// Create the root signature.
-	device->CreateRootSignature(0, root_signature_blob->GetBufferPointer(), root_signature_blob->GetBufferSize(), IID_PPV_ARGS(&pipeline->root_signature));
+	res = device->CreateRootSignature(0, root_signature_blob->GetBufferPointer(), root_signature_blob->GetBufferSize(), IID_PPV_ARGS(&pipeline->root_signature));
+	if (FAILED(res))
+	{
+		CORE_ERROR("Failed to create DX12 root signature (hr=0x{:X})", (uint32_t)res);
+		return;
+	}
 
 	if (description.pipeline_type == PipelineType::COMPUTE)
 	{
@@ -64,7 +78,9 @@ DX12Pipeline::DX12Pipeline(ID3D12Device *device, const PipelineDescription &desc
 		pipeline_desc.pRootSignature = pipeline->root_signature;
 		pipeline_desc.CS = {cs->blob->GetBufferPointer(), cs->blob->GetBufferSize()};
 		pipeline_desc.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
-		device->CreateComputePipelineState(&pipeline_desc, IID_PPV_ARGS(&pipeline->pipeline_state));
+		res = device->CreateComputePipelineState(&pipeline_desc, IID_PPV_ARGS(&pipeline->pipeline_state));
+		if (FAILED(res))
+			CORE_ERROR("Failed to create DX12 compute PSO (hr=0x{:X})", (uint32_t)res);
 	} else if (description.pipeline_type == PipelineType::RAY_TRACING)
 	{
 		DX12Shader *ray_gen = static_cast<DX12Shader *>(description.ray_generation_shader.getReference());
@@ -270,7 +286,9 @@ DX12Pipeline::DX12Pipeline(ID3D12Device *device, const PipelineDescription &desc
 				pso_desc.DSVFormat = DX12Utils::getNativeFormat(description.depth_format);
 
 			pso_desc.SampleDesc.Count = 1;
-			device->CreateGraphicsPipelineState(&pso_desc, IID_PPV_ARGS(&pipeline->pipeline_state));
+			res = device->CreateGraphicsPipelineState(&pso_desc, IID_PPV_ARGS(&pipeline->pipeline_state));
+			if (FAILED(res))
+				CORE_ERROR("Failed to create DX12 graphics PSO (hr=0x{:X})", (uint32_t)res);
 		} else if (description.pipeline_type == PipelineType::MESH)
 		{
 			DX12Shader *ms = static_cast<DX12Shader *>(description.mesh_shader.getReference());

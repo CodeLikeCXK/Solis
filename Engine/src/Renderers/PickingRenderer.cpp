@@ -6,8 +6,8 @@
 PickingRenderer::PickingRenderer()
 {
 	BufferDescription description;
-	description.size = sizeof(uint64_t);
-	description.stride = sizeof(uint64_t);
+	description.size = sizeof(uint32_t);
+	description.stride = sizeof(uint32_t);
 	description.usage_flags = BufferUsage::UNORDERED_ACCESS;
 	buffer = gDynamicRHI->createBuffer(description);
 	buffer->setDebugName("Pick Buffer");
@@ -63,18 +63,18 @@ void PickingRenderer::addReadbackPass(FrameGraph &fg)
 	[=](const RenderPassResources &resources, RHICommandList *cmd_list)
 	{
 		BufferDescription description;
-		description.size = sizeof(uint64_t);
+		description.size = sizeof(uint32_t);
 		description.memory = BufferMemory::READBACK;
 		RHIBufferRef readback = gDynamicRHI->createBuffer(description);
-		cmd_list->copyBuffer(resources.getBuffer(GFXRID(PickBuffer)), readback, 0, 0, sizeof(uint64_t));
+		cmd_list->copyBuffer(resources.getBuffer(GFXRID(PickBuffer)), readback, 0, 0, sizeof(uint32_t));
 
 		gDynamicRHI->runAfterGPUFrame([=]()
 		{
-			uint64_t *value;
+			uint32_t *value;
 			readback->map((void **)&value);
 
-			uint32_t depth = (*value >> 32);
-			uint32_t instance_id = (uint32_t)*value;
+			uint32_t depth = (*value >> 16);
+			uint32_t instance_id = (*value & 0xFFFFu);
 
 			uint32_t result = depth != 0 ? instance_id : NO_HIT;
 			readback->unmap();

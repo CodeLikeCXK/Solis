@@ -1,4 +1,6 @@
 #pragma once
+#ifndef SOLIS_HASH_H
+#define SOLIS_HASH_H
 // From https://www.shadertoy.com/view/4djSRW
 
 float hash11(float p)
@@ -145,3 +147,4 @@ float3 colorHash(uint id)
 {
 	return lerp(0, 1, unpackUintToFloat4(murmurHash(id)).rgb);
 }
+#endif

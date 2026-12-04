@@ -4,6 +4,7 @@
 #include "Scene/Entity.h"
 #include "Scene/Components.h"
 
+#if SOLIS_ENABLE_PHYSX
 using namespace physx;
 
 
@@ -125,3 +126,10 @@ void PhysicsScene::draw_debug(DebugRenderer *debug_renderer)
 		}
 	}
 }
+#else
+PhysicsScene::PhysicsScene(Scene *scene) : scene(scene) {}
+PhysicsScene::~PhysicsScene() = default;
+void PhysicsScene::simulate() {}
+void PhysicsScene::reinit() {}
+void PhysicsScene::draw_debug(DebugRenderer *) {}
+#endif

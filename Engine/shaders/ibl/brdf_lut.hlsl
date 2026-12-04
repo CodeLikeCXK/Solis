@@ -66,7 +66,11 @@ float2 IntegrateBRDF(float NoV, float roughness) {
     V.y = 0.0;
     V.z = NoV;
 
+#ifdef DX12_SM62_BINDLESS
+    const uint SAMPLES_COUNT = 256u;
+#else
     const uint SAMPLES_COUNT = 1024u;
+#endif
 
     float2 sum = float2(0, 0);
     for (uint i = 0u; i < SAMPLES_COUNT; i++) {

@@ -67,7 +67,7 @@ float3 GetProbeWorldBasePosition(DDGIVolume volume, uint3 probe_coords, uint cas
 float3 GetProbeRelocationOffset(DDGIVolume volume, uint3 probe_coords, uint cascade)
 {
 	uint2 texel_coord = GetProbeStartTexelCoords(volume, probe_coords);
-	Texture2DArray<float4> metadata_atlas = ResourceDescriptorHeap[ddgi_metadata_atlas_tex_id];
+	Texture2DArray<float4> metadata_atlas = BINDLESS_TEX2D_ARRAY(ddgi_metadata_atlas_tex_id);
 	DDGICascade casc = volume.cascades[cascade];
 	return metadata_atlas.Load(uint4(texel_coord.xy, cascade, 0)).xyz * casc.spacing.xyz;
 }
@@ -83,7 +83,7 @@ float3 GetProbeCandidateOffset(DDGIVolume volume, uint3 probe_coords, uint casca
 uint GetProbeState(DDGIVolume volume, uint3 probe_coords, uint cascade)
 {
 	uint2 texel_coord = GetProbeStartTexelCoords(volume, probe_coords);
-	Texture2DArray<float4> metadata_atlas = ResourceDescriptorHeap[ddgi_metadata_atlas_tex_id];
+	Texture2DArray<float4> metadata_atlas = BINDLESS_TEX2D_ARRAY(ddgi_metadata_atlas_tex_id);
 	return metadata_atlas.Load(uint4(texel_coord.xy, cascade, 0)).a;
 }
 
@@ -99,7 +99,7 @@ bool IsProbeDisabled(DDGIVolume volume, uint3 probe_coords, uint cascade)
 float GetProbeLightingScale(DDGIVolume volume, uint3 probe_coords, uint cascade)
 {
 	uint2 texel_coord = GetProbeCandidateTexelCoords(volume, probe_coords);
-	Texture2DArray<float4> metadata_atlas = ResourceDescriptorHeap[ddgi_metadata_atlas_tex_id];
+	Texture2DArray<float4> metadata_atlas = BINDLESS_TEX2D_ARRAY(ddgi_metadata_atlas_tex_id);
 	return metadata_atlas.Load(uint4(texel_coord, cascade, 0)).w;
 }
 
@@ -117,7 +117,7 @@ float3 GetProbeWorldPosition(DDGIVolume volume, uint3 probe_coords, uint cascade
 float3 GetProbeCandidateOffset(DDGIVolume volume, uint3 probe_coords, uint cascade)
 {
 	uint2 texel_coord = GetProbeCandidateTexelCoords(volume, probe_coords);
-	Texture2DArray<float4> metadata_atlas = ResourceDescriptorHeap[ddgi_metadata_atlas_tex_id];
+	Texture2DArray<float4> metadata_atlas = BINDLESS_TEX2D_ARRAY(ddgi_metadata_atlas_tex_id);
 	DDGICascade casc = volume.cascades[cascade];
 	return metadata_atlas.Load(uint4(texel_coord.xy, cascade, 0)).xyz * casc.spacing.xyz;
 }
@@ -303,7 +303,7 @@ float3 SampleIrradiance(float3 world_position, float3 world_normal, float3 surfa
 		float3 biased_to_probe_direction = normalize(biased_to_probe);
 		float2 probe_uv_distance = GetProbeUV(volume, probe_coords, -biased_to_probe_direction, DISTANCE_TEXELS);
 
-		Texture2DArray irradiance_atlas = ResourceDescriptorHeap[ddgi_irradiance_atlas_tex_id];
+		Texture2DArray irradiance_atlas = BINDLESS_TEX2D_ARRAY(ddgi_irradiance_atlas_tex_id);
 		float3 irradiance = irradiance_atlas.SampleLevel(linear_clamp_sampler, float3(probe_uv_irradiance, cascade_id), 0).rgb;
 		irradiance *= GetProbeLightingScale(volume, probe_coords, cascade_id);
 
@@ -321,7 +321,7 @@ float3 SampleIrradiance(float3 world_position, float3 world_normal, float3 surfa
 			float weight = (wrap_shading * wrap_shading);
 		#endif
 
-		Texture2DArray distance_atlas = ResourceDescriptorHeap[ddgi_distance_atlas_tex_id];
+		Texture2DArray distance_atlas = BINDLESS_TEX2D_ARRAY(ddgi_distance_atlas_tex_id);
 
 		// Sample the probe's distance texture to get the mean distance to nearby surfaces
 		float2 filtered_distance = distance_atlas.SampleLevel(linear_clamp_sampler, float3(probe_uv_distance, cascade_id), 0).rg;

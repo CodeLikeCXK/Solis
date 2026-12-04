@@ -49,6 +49,7 @@ public:
 
 	void saveFile(const eastl::string &filename);
 	void loadFile(const eastl::string &filename);
+	const eastl::string &getSourcePath() const { return source_path; }
 
 	static Ref<Scene> getCurrentScene() { return current_scene; }
 	static Ref<Scene> loadScene(const eastl::string &filename);
@@ -69,6 +70,7 @@ private:
 
 	eastl::hash_map<entt::entity, uint32_t> dirty_flags;
 	eastl::vector<entt::entity> dirty_list;
+	eastl::string source_path;
 public:
 	Ref<PhysicsScene> physics_scene;
 	Sequence sequence;

@@ -35,8 +35,12 @@ cbuffer Constants : register(b0)
 // Y in XYZ is luminance
 static const float3 WORKING_LUMINANCE = USE_AP1 ? AP1_TO_XYZ[1] : REC709_TO_XYZ[1];
 
+#ifdef VULKAN
 [[vk::image_format("rgba16f")]]
 static RWTexture3D<float4> output_texture = ResourceDescriptorHeap[output_tex_id];
+#else
+#define output_texture BINDLESS_RWTEX3D_F4(output_tex_id)
+#endif
 
 [numthreads(4, 4, 4)]
 void CSMain(uint3 texel : SV_DispatchThreadID)

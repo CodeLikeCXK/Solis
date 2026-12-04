@@ -22,6 +22,10 @@ AutoConVarBool render_lighting_only("render.debug.lighting_only", "Lighting Only
 AutoConVarBool render_keep_persistent_resources("render.debug.keep_persistent_resources", "Keep Persistent Resources", false);
 AutoConVarBool render_ddgi_visualize("render.ddgi.visualize", "DDGI Visualize", false);
 AutoConVarInt render_ddgi_visualize_mode("render.ddgi.visualize_mode", "DDGI Visualize Mode", 0, ConVarFlag::CON_VAR_FLAG_HIDDEN);
+AutoConVarBool ddgi_bake("ddgi.bake", "Bake Static DDGI Cache", false, ConVarFlag::CON_VAR_FLAG_HIDDEN);
+AutoConVarString ddgi_cache_path("ddgi.cache_path", "Static DDGI Cache Path", "", ConVarFlag::CON_VAR_FLAG_HIDDEN);
+AutoConVarInt ddgi_mode("ddgi.mode", "DDGI Mode override (-1=default, 0=DynamicRT, 1=StaticCache)", -1, ConVarFlag::CON_VAR_FLAG_HIDDEN);
+AutoConVarInt ddgi_enabled("ddgi.enabled", "DDGI Enabled override (-1=scene, 0=off, 1=on)", -1, ConVarFlag::CON_VAR_FLAG_HIDDEN);
 AutoConVarBool render_debug_rendering("render.debug.rendering", "Debug Rendering", false, ConVarFlag::CON_VAR_FLAG_HIDDEN);
 AutoConVarInt render_debug_rendering_mode("render.debug.rendering_mode", "Debug Rendering Present Mode", 2, ConVarFlag::CON_VAR_FLAG_HIDDEN);
 AutoConVarBool render_first_frame("render.first_frame", "Is First Frame", true, ConVarFlag::CON_VAR_FLAG_HIDDEN);
@@ -29,6 +33,8 @@ AutoConVarBool render_culling_hiz_debug("render.culling.hiz_debug", "Culling HiZ
 AutoConVarBool render_culling_freeze("render.culling.freeze", "Freeze Culling", false);
 AutoConVarBool render_meshlets_mesh_shaders("render.meshlets.mesh_shaders", "Mesh Shaders", true);
 AutoConVarFloat render_meshlets_lod_error_pixels("render.meshlets.lod_error_pixels", "LOD Error (pixels)", 1.0f);
+AutoConVarFloat render_meshlets_lod_distance_bias("render.meshlet.lod_distance_bias", "Meshlet LOD Distance Bias", 1.0f);
+AutoConVarFloat render_scale("render.scale", "Render Resolution Scale", 1.0f);
 AutoConVarBool render_meshlets_bvh_visualize("render.meshlets.bvh_visualize", "Draw BVH Spheres", false);
 AutoConVarInt render_meshlets_bvh_visualize_depth("render.meshlets.bvh_visualize_depth", "BVH Depth", -1);
 

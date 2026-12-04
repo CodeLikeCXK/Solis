@@ -40,7 +40,7 @@ cbuffer Constants
 
 float4 PSMain(VSOutput input) : SV_TARGET
 {
-	Texture2D texture = ResourceDescriptorHeap[texture_index];
+	Texture2D texture = BINDLESS_TEX2D(texture_index);
 
 	// Blur
 	float3 sum = float3(0, 0, 0);

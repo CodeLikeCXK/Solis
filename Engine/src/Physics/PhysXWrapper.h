@@ -1,4 +1,5 @@
 #pragma once
+#if SOLIS_ENABLE_PHYSX
 #include "PxPhysicsAPI.h"
 
 	glm::quat fromPXQuat(physx::PxQuat q);
@@ -24,3 +25,11 @@ private:
 	inline static physx::PxPhysics *physics;
 	inline static physx::PxDefaultCpuDispatcher *dispatcher;
 };
+#else
+class PhysXWrapper
+{
+public:
+	static void init() {}
+	static void shutdown() {}
+};
+#endif

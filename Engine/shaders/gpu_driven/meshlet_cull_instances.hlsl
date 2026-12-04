@@ -6,8 +6,9 @@ cbuffer Uniforms : register(b0)
 	uint view_id;
 	uint cull_views_buffer_id;
 
-	uint traversal_queue_buffer_id;
-	uint traversal_ctrl_buffer_id;
+	uint traversal_queue_a_buffer_id;
+	uint traversal_count_a_buffer_id;
+	uint max_queue_size;
 
 	uint occluded_instances_buffer_id;
 	uint occluded_instances_count_buffer_id;
@@ -22,26 +23,26 @@ cbuffer Uniforms : register(b0)
 	uint current_pass_mask;
 };
 
-static StructuredBuffer<CullView> cull_views = ResourceDescriptorHeap[cull_views_buffer_id];
-static ByteAddressBuffer lod_nodes_buffer = ResourceDescriptorHeap[global_lod_nodes_buffer_id];
+#define cull_views BINDLESS_SB(CullView, cull_views_buffer_id)
+#define lod_nodes_buffer BINDLESS_BAB(global_lod_nodes_buffer_id)
 
-static RWStructuredBuffer<TraversalItem> traversal_queue = ResourceDescriptorHeap[traversal_queue_buffer_id];
-static RWStructuredBuffer<TraversalCtrl> traversal_ctrl = ResourceDescriptorHeap[traversal_ctrl_buffer_id];
+#define traversal_queue_a BINDLESS_RWSB(TraversalItem, traversal_queue_a_buffer_id)
+#define traversal_count_a BINDLESS_RWBAB(traversal_count_a_buffer_id)
 
-static RWByteAddressBuffer occluded_instances = ResourceDescriptorHeap[occluded_instances_buffer_id];
-static RWByteAddressBuffer occluded_instances_count = ResourceDescriptorHeap[occluded_instances_count_buffer_id];
+#define occluded_instances BINDLESS_RWBAB(occluded_instances_buffer_id)
+#define occluded_instances_count BINDLESS_RWBAB(occluded_instances_count_buffer_id)
 
-static ByteAddressBuffer pass_mask_buffer = ResourceDescriptorHeap[instances_pass_mask_buffer_id];
+#define pass_mask_buffer BINDLESS_BAB(instances_pass_mask_buffer_id)
 
 void enqueueRoot(uint instance_id, Mesh mesh)
 {
 	LodNode root_node = lod_nodes_buffer.Load<LodNode>(sizeof(LodNode) * (mesh.lod_nodes_offset + mesh.root_group_offset));
 	bool is_leaf = (root_node.child_count == 0);
 
-	uint dummy;
-	InterlockedAdd(traversal_ctrl[0].task_counter, 1, dummy);
 	uint base_slot;
-	InterlockedAdd(traversal_ctrl[0].write_counter, 1, base_slot);
+	traversal_count_a.InterlockedAdd(0, 1, base_slot);
+	if (base_slot >= max_queue_size)
+		return;
 
 	TraversalItem item;
 	item.instance_id = instance_id;
@@ -49,7 +50,7 @@ void enqueueRoot(uint instance_id, Mesh mesh)
 		item.packed = packGroupItem(root_node.group_index, root_node.meshlet_count);
 	else
 		item.packed = packNodeItem(root_node.first_child, root_node.child_count);
-	traversal_queue[base_slot] = item;
+	traversal_queue_a[base_slot] = item;
 }
 
 [numthreads(THREADGROUP_SIZE, 1, 1)]
@@ -89,7 +90,7 @@ void CSMain(uint3 dispatchID : SV_DispatchThreadID)
 
 	#if USE_OCCLUSION
 		// Main would cull against prev-frame hiz, Fix pass would use current frame hiz
-		Texture2D hiz_tex = ResourceDescriptorHeap[hiz_tex_id];
+		Texture2D hiz_tex = BINDLESS_TEX2D(hiz_tex_id);
 		bool is_occluded = isHizOcclusionCulled(cull_data, float2(hiz_width, hiz_height), hiz_mips, hiz_tex);
 	#else
 		bool is_occluded = false;
@@ -99,13 +100,10 @@ void CSMain(uint3 dispatchID : SV_DispatchThreadID)
 	{
 		#if !IS_FIX
 			// Defer to Fix pass
-			uint append_count = WaveActiveCountBits(true);
-			uint wave_base = 0;
-			if (WaveIsFirstLane())
-				occluded_instances_count.InterlockedAdd(0, append_count, wave_base);
-			wave_base = WaveReadLaneFirst(wave_base);
-			uint slot = wave_base + WavePrefixCountBits(true);
-			occluded_instances.Store(slot * sizeof(uint), id);
+			uint slot;
+			occluded_instances_count.InterlockedAdd(0, 1, slot);
+			if (slot < instances_count)
+				occluded_instances.Store(slot * sizeof(uint), id);
 		#endif
 		return;
 	}

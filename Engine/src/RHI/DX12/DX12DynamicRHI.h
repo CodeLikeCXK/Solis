@@ -13,8 +13,10 @@
 #include "DX12AccelerationStructure.h"
 #include "DX12DescriptorHeap.h"
 #include "D3D12MemoryAllocator/D3D12MemAlloc.h"
+#if SOLIS_ENABLE_STREAMLINE
 #include "DX12Streamline.h"
 #include "RHI/DLSSUpscaler.h"
+#endif
 
 class DX12CommandQueue;
 class DX12CommandList;
@@ -48,8 +50,22 @@ public:
 	RHICommandList *getCmdList() override { return cmd_lists[frame_in_flight]; };
 	RHICommandList *getUploadCmdList() override;
 
-	Upscaler *getUpscaler() override { return &dlss_upscaler; }
-	StreamlineAdapter *getStreamline() override { return &streamline; }
+	Upscaler *getUpscaler() override
+	{
+#if SOLIS_ENABLE_STREAMLINE
+		return &dlss_upscaler;
+#else
+		return nullptr;
+#endif
+	}
+	StreamlineAdapter *getStreamline() override
+	{
+#if SOLIS_ENABLE_STREAMLINE
+		return &streamline;
+#else
+		return nullptr;
+#endif
+	}
 
 	RHICommandQueue *getCmdQueue() override { return cmd_queue; };
 
@@ -100,10 +116,10 @@ public:
 
 	TracyD3D12Ctx tracy_ctx;
 
-	ID3D12CommandSignature *draw_indexed_command_signature;
-	ID3D12CommandSignature *draw_command_signature;
-	ID3D12CommandSignature *dispatch_command_signature;
-	ID3D12CommandSignature *dispatch_mesh_command_signature;
+	ID3D12CommandSignature *draw_indexed_command_signature = nullptr;
+	ID3D12CommandSignature *draw_command_signature = nullptr;
+	ID3D12CommandSignature *dispatch_command_signature = nullptr;
+	ID3D12CommandSignature *dispatch_mesh_command_signature = nullptr;
 
 	// Pipeline statistics
 	struct PipelineStatisticsQueryData
@@ -118,7 +134,9 @@ public:
 
 	void bindDescriptorHeaps();
 
+#if SOLIS_ENABLE_STREAMLINE
 	DX12Streamline streamline;
 	DLSSUpscaler dlss_upscaler;
+#endif
 };
 

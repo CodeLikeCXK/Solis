@@ -25,8 +25,7 @@ bool cullMeshletVisibility(
 		return false;
 
 	#if USE_OCCLUSION
-		Texture2D hiz_tex = ResourceDescriptorHeap[hiz.tex_id];
-		return !isHizOcclusionCulled(cull, float2(hiz.width, hiz.height), hiz.mips, hiz_tex);
+		return !isHizOcclusionCulled(cull, float2(hiz.width, hiz.height), hiz.mips, BINDLESS_TEX2D(hiz.tex_id));
 	#else
 		return true;
 	#endif
@@ -35,44 +34,28 @@ bool cullMeshletVisibility(
 uint appendVisibleMeshlet(
 	MeshletCandidate candidate,
 	RWStructuredBuffer<MeshletCandidate> visible_meshlets,
-	RWStructuredBuffer<uint> visible_meshlets_count)
+	RWByteAddressBuffer visible_meshlets_count,
+	uint max_meshlets)
 {
 	uint slot;
-	InterlockedAdd(visible_meshlets_count[0], 1, slot);
-	visible_meshlets[slot] = candidate;
+	visible_meshlets_count.InterlockedAdd(0, 1, slot);
+	if (slot < max_meshlets)
+		visible_meshlets[slot] = candidate;
 	return slot;
-}
-
-void writeIndirectDraw(
-	uint slot,
-	Meshlet meshlet,
-	RWStructuredBuffer<DrawIndirect> draw_args,
-	RWByteAddressBuffer draw_count,
-	RWByteAddressBuffer indirect_instances)
-{
-	DrawIndirect cmd;
-	cmd.vertex_count_per_instance = meshlet.getTriangleCount() * 3;
-	cmd.instance_count = 1;
-	cmd.first_vertex = 0;
-	cmd.first_instance = slot;
-	draw_args[slot] = cmd;
-	indirect_instances.Store(slot * sizeof(uint), slot);
-	draw_count.InterlockedAdd(0, 1);
 }
 
 void appendOccluded(
 	MeshletCandidate candidate,
 	bool do_append,
 	RWStructuredBuffer<MeshletCandidate> occluded_meshlets,
-	RWByteAddressBuffer occluded_meshlets_count)
+	RWByteAddressBuffer occluded_meshlets_count,
+	uint max_meshlets)
 {
-	uint append_count = WaveActiveCountBits(do_append);
-	uint wave_base = 0;
-	if (WaveIsFirstLane() && append_count > 0)
-		occluded_meshlets_count.InterlockedAdd(0, append_count, wave_base);
-	wave_base = WaveReadLaneFirst(wave_base);
-	uint slot = wave_base + WavePrefixCountBits(do_append);
+	if (!do_append)
+		return;
 
-	if (do_append)
+	uint slot;
+	occluded_meshlets_count.InterlockedAdd(0, 1, slot);
+	if (slot < max_meshlets)
 		occluded_meshlets[slot] = candidate;
 }

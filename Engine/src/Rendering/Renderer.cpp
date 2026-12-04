@@ -60,7 +60,7 @@ void Renderer::endFrame(unsigned int image_index)
 float Renderer::calcMeshletLodScale(const glm::mat4 &projection, float height_pixels)
 {
 	// projection[1][1] = 1 / tan(fov_y / 2)
-	float error_threshold = 2.0f * render_meshlets_lod_error_pixels.get() / (projection[1][1] * height_pixels);
+	float error_threshold = 2.0f * render_meshlets_lod_error_pixels.get() * render_meshlets_lod_distance_bias.get() / (projection[1][1] * height_pixels);
 	return 1.0f / error_threshold;
 }
 
@@ -92,7 +92,7 @@ bool Renderer::isRTXDIEnabled()
 
 bool Renderer::isDDGIEnabled()
 {
-	return engine_ray_tracing && GFXOPTIONS(ddgi).enabled;
+	return GFXOPTIONS(ddgi).enabled && (engine_ray_tracing || GFXOPTIONS(ddgi).mode == DDGI_MODE_STATIC_CACHE);
 }
 
 bool Renderer::isRTAOEnabled()

@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "PhysXWrapper.h"
 
+#if SOLIS_ENABLE_PHYSX
 using namespace physx;
 
 void PhysXWrapper::init()
@@ -48,3 +49,4 @@ physx::PxVec4 toPXVec(glm::vec4 v)
 {
 	return physx::PxVec4(v.x, v.y, v.z, v.w);
 }
+#endif

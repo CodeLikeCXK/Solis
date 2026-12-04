@@ -473,20 +473,31 @@ REFLECT_BEGIN(AntiAliasingSettings)
 	REFLECT_FIELD(fxaa_subpixel).label("FXAA Subpixel").range(0.0f, 1.0f).EDIT_IF(owner.upscale == UPSCALE_MODE_OFF && owner.fxaa),
 REFLECT_END()
 
+enum DDGIMode
+{
+	DDGI_MODE_DYNAMIC_RT = 0,
+	DDGI_MODE_STATIC_CACHE = 1,
+};
+inline const char *const ddgi_mode_items[] = {"Dynamic RT", "Static Cache"};
+
 struct DDGISettings
 {
 	bool enabled = false;
+	DDGIMode mode = DDGI_MODE_DYNAMIC_RT;
 	glm::vec3 origin = glm::vec3(0.0f, 5.0f, 0.0f);
 	glm::ivec3 size = glm::ivec3(16, 8, 16);
 	glm::vec3 spacing = glm::vec3(0.5f, 1.0f, 0.5f);
 	int probes_per_frame = 1024;
 	bool use_relocation = true;
 	bool use_classification = true;
+	int bake_bounces = 2;
+	int bake_probes_per_frame = 256;
 };
 
 REFLECT_BEGIN(DDGISettings)
 	REFLECT_CATEGORY("DDGI"),
 	REFLECT_FIELD(enabled).label("Enable DDGI"),
+	REFLECT_FIELD(mode).label("DDGI Mode").items(ddgi_mode_items).EDIT_IF(owner.enabled),
 	REFLECT_CATEGORY("DDGI - Volume"),
 	REFLECT_FIELD(origin).range(-10.0f, 10.0f).format("%.2f").EDIT_IF(owner.enabled),
 	REFLECT_FIELD(size).range(1.0f, 32.0f).EDIT_IF(owner.enabled),
@@ -495,6 +506,9 @@ REFLECT_BEGIN(DDGISettings)
 	REFLECT_FIELD(probes_per_frame).range(0.0f, 16384.0f).logarithmic().tooltip("Must be a power of two").EDIT_IF(owner.enabled),
 	REFLECT_FIELD(use_relocation).EDIT_IF(owner.enabled),
 	REFLECT_FIELD(use_classification).EDIT_IF(owner.enabled),
+	REFLECT_CATEGORY("DDGI - Static Bake"),
+	REFLECT_FIELD(bake_bounces).range(1.0f, 4.0f),
+	REFLECT_FIELD(bake_probes_per_frame).range(16.0f, 1024.0f),
 REFLECT_END()
 
 // Authored render settings that are saved
@@ -580,6 +594,10 @@ extern AutoConVarBool render_lighting_only;
 extern AutoConVarBool render_keep_persistent_resources;
 extern AutoConVarBool render_ddgi_visualize;
 extern AutoConVarInt render_ddgi_visualize_mode;
+extern AutoConVarBool ddgi_bake;
+extern AutoConVarString ddgi_cache_path;
+extern AutoConVarInt ddgi_mode;
+extern AutoConVarInt ddgi_enabled;
 extern AutoConVarBool render_debug_rendering;
 extern AutoConVarInt render_debug_rendering_mode;
 extern AutoConVarBool render_first_frame;
@@ -587,6 +605,8 @@ extern AutoConVarBool render_culling_hiz_debug;
 extern AutoConVarBool render_culling_freeze;
 extern AutoConVarBool render_meshlets_mesh_shaders;
 extern AutoConVarFloat render_meshlets_lod_error_pixels;
+extern AutoConVarFloat render_meshlets_lod_distance_bias;
+extern AutoConVarFloat render_scale;
 extern AutoConVarBool render_meshlets_bvh_visualize;
 extern AutoConVarInt render_meshlets_bvh_visualize_depth;
 

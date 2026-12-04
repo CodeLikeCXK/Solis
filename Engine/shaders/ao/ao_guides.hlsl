@@ -12,16 +12,25 @@ cbuffer Constants : register(b0)
 
 static const int GROUP_SIZE = 16;
 
-static Texture2D<float> depth_texture = ResourceDescriptorHeap[depth_tex_id];
+#define depth_texture BINDLESS_TEX2D_F1(depth_tex_id)
+#ifdef VULKAN
 [[vk::image_format("r32f")]]
 static RWTexture2D<float> view_depth_mip0 = ResourceDescriptorHeap[view_depth_mip0_tex_id];
+#else
+#define view_depth_mip0 BINDLESS_RWTEX2D_F1(view_depth_mip0_tex_id)
+#endif
 #if WRITE_NORMAL
-	static Texture2D normal_texture = ResourceDescriptorHeap[normal_tex_id];
+	#define normal_texture BINDLESS_TEX2D(normal_tex_id)
+	#ifdef VULKAN
 	[[vk::image_format("rgba8")]]
 	static RWTexture2D<float4> normal_guide = ResourceDescriptorHeap[normal_guide_tex_id];
+	#else
+	#define normal_guide BINDLESS_RWTEX2D_F4(normal_guide_tex_id)
+	#endif
 #endif
 
 #if WRITE_MIPS
+	#ifdef VULKAN
 	[[vk::image_format("r32f")]]
 	static RWTexture2D<float> view_depth_mip1 = ResourceDescriptorHeap[view_depth_mip_tex_ids.x];
 	[[vk::image_format("r32f")]]
@@ -30,6 +39,12 @@ static RWTexture2D<float> view_depth_mip0 = ResourceDescriptorHeap[view_depth_mi
 	static RWTexture2D<float> view_depth_mip3 = ResourceDescriptorHeap[view_depth_mip_tex_ids.z];
 	[[vk::image_format("r32f")]]
 	static RWTexture2D<float> view_depth_mip4 = ResourceDescriptorHeap[view_depth_mip_tex_ids.w];
+	#else
+	#define view_depth_mip1 BINDLESS_RWTEX2D_F1(view_depth_mip_tex_ids.x)
+	#define view_depth_mip2 BINDLESS_RWTEX2D_F1(view_depth_mip_tex_ids.y)
+	#define view_depth_mip3 BINDLESS_RWTEX2D_F1(view_depth_mip_tex_ids.z)
+	#define view_depth_mip4 BINDLESS_RWTEX2D_F1(view_depth_mip_tex_ids.w)
+	#endif
 
 	groupshared float shared_view_z[GROUP_SIZE][GROUP_SIZE];
 

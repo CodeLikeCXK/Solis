@@ -21,10 +21,11 @@ public:
 
 	struct Uniforms
 	{
-		glm::vec3 sun_direction = glm::vec3(1, 0.7, 0);
-		glm::mat4 mvp;
+		alignas(16) glm::vec3 sun_direction = glm::vec3(1, 0.7, 0);
+		alignas(16) glm::mat4 mvp;
 		float sky_luminance_scale = 1000.0f;
 	} procedural_uniforms;
+	static_assert(offsetof(Uniforms, mvp) == 16);
 
 	RHITextureRef cube_texture;
 private:

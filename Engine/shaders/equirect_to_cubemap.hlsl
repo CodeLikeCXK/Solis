@@ -6,8 +6,8 @@ cbuffer Uniforms : register(b1)
     uint output_tex_id;
 };
 
-static RWTexture2DArray<float4> cubemap_image = ResourceDescriptorHeap[output_tex_id];
-static Texture2D equirect_texture = ResourceDescriptorHeap[equirect_tex_id];
+#define cubemap_image BINDLESS_RWTEX2D_ARRAY_F4(output_tex_id)
+#define equirect_texture BINDLESS_TEX2D(equirect_tex_id)
 
 float2 cartesianToSpherical(float3 cartesian)
 {

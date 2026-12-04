@@ -10,7 +10,9 @@
 #include "Core/Platform.h"
 #include "Physics/PhysXWrapper.h"
 
+#if SOLIS_ENABLE_VULKAN
 #include "RHI/Vulkan/VulkanDynamicRHI.h"
+#endif
 #include "RHI/DX12/DX12DynamicRHI.h"
 #include "RHI/DX12/DX12Utils.h"
 
@@ -35,7 +37,11 @@ Application::Application(int argc, char *argv[])
 	// Create Window
 	glfwInit();
 	glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
+#if defined(_M_ARM64)
+	window = glfwCreateWindow(1280, 720, "Solis", nullptr, nullptr);
+#else
 	window = glfwCreateWindow(1920, 1080, "Solis", nullptr, nullptr);
+#endif
 	glfwSwapInterval(0);
 
 	glfwSetWindowUserPointer(window, this);
@@ -102,9 +108,17 @@ Application::Application(int argc, char *argv[])
 	}
 
 	if (gapi == GraphicsAPI::VULKAN)
+	{
+#if SOLIS_ENABLE_VULKAN
 		gDynamicRHI = new VulkanDynamicRHI();
-	else
+#else
+		CORE_WARN("Vulkan RHI is disabled on this platform; falling back to DirectX 12");
 		gDynamicRHI = new DX12DynamicRHI();
+#endif
+	} else
+	{
+		gDynamicRHI = new DX12DynamicRHI();
+	}
 	
 	gGlobalPipeline = new GlobalPipeline();
 

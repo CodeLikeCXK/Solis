@@ -1,4 +1,4 @@
-#include "bindless.h"
+#include "common.h"
 
 struct VSInput {
 	float2 uv : TEXCOORD0;
@@ -16,7 +16,7 @@ cbuffer UBO : register(b0)
 	uint depth_tex_id;
 };
 
-static Texture2D<float> depth_tex = ResourceDescriptorHeap[depth_tex_id];
+#define depth_tex BINDLESS_TEX2D_F1(depth_tex_id)
 
 float2 ViewPosToUV(float3 view_pos)
 {

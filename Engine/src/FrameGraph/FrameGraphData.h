@@ -14,9 +14,12 @@
 #define CullViews
 #define InstancesPassMask
 
-// Persistent thread traversal
-#define TraversalQueue
-#define TraversalCtrl
+// Ping-pong level traversal
+#define TraversalQueueA
+#define TraversalQueueB
+#define TraversalCountA
+#define TraversalCountB
+#define TraversalDispatchArgs
 #define VisibleMeshlets
 #define VisibleMeshletsCount
 #define OccludedMeshlets
@@ -32,8 +35,6 @@
 #define MeshletFixDispatchArgs
 #define InstanceFixDispatchArgs
 #define MeshletDrawArgs
-#define MeshletDrawCount
-#define DrawCallsInstances
 
 #define TraditionalDrawArgs
 #define TraditionalDrawCount

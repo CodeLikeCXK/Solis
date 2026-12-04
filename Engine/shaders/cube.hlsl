@@ -33,7 +33,7 @@ cbuffer Constants : register(b0)
 };
 
 float4 PSMain(VertexOutput IN) : SV_TARGET {
-    TextureCube texture = ResourceDescriptorHeap[cubemap_tex_id];
+    TextureCube texture = BINDLESS_TEXCUBE(cubemap_tex_id);
     float3 view_direction = normalize(IN.dir);
     float3 color = texture.Sample(linear_wrap_sampler, view_direction).rgb * sky_intensity;
     if (sun_light_index != INVALID_LIGHT_INDEX)

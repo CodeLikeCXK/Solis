@@ -1,6 +1,7 @@
 #pragma once
 #include "FrameGraph/FrameGraph.h"
 #include "Rendering/ShaderStructs.h"
+#include <optional>
 
 struct MeshletCullDesc
 {
@@ -28,5 +29,6 @@ private:
 	void add_instance_culling_pass(FrameGraph &fg, const MeshletCullDesc &desc, bool is_fix);
 	void add_traversal_pass(FrameGraph &fg, const MeshletCullDesc &desc, bool is_fix);
 	void add_meshlet_fix_pass(FrameGraph &fg, const MeshletCullDesc &desc);
-	void add_dispatch_args_pass(FrameGraph &fg, const char *name, GraphicsResourceName args_id, GraphicsResourceName count_id, uint32_t group_size);
+	void add_dispatch_args_pass(FrameGraph &fg, const char *name, GraphicsResourceName args_id, GraphicsResourceName count_id, uint32_t group_size, uint32_t max_count, std::optional<GraphicsResourceName> reset_count_id = std::nullopt);
+	void add_draw_args_pass(FrameGraph &fg, const char *name, GraphicsResourceName args_id, GraphicsResourceName count_id, uint32_t vertex_count_per_instance, uint32_t max_count);
 };

@@ -80,6 +80,8 @@ public:
 	void copyBuffer(RHIBuffer *src, RHIBuffer *dst, uint64_t src_offset, uint64_t dst_offset, uint64_t size) override;
 	void copyTexture(RHITexture *src, RHITexture *dst) override;
 	void copyTextureToBuffer(RHITexture *src, RHIBuffer *dst) override;
+	void copyTextureSliceToBuffer(RHITexture *src, uint32_t mip, uint32_t array_slice, RHIBuffer *dst, uint64_t dst_offset) override;
+	void copyBufferToTextureSlice(RHIBuffer *src, uint64_t src_offset, RHITexture *dst, uint32_t mip, uint32_t array_slice) override;
 	void clearBuffer(RHIBuffer *buffer, uint32_t value) override;
 	void clearTexture(RHITexture *texture, const glm::vec4 &color) override;
 

@@ -19,7 +19,9 @@
 #include "renderers/SSRRenderer.h"
 #include "renderers/DDGIRenderer.h"
 #include "renderers/UpscaleRenderer.h"
+#if SOLIS_ENABLE_RTXDI
 #include "renderers/RTXDIRenderer.h"
+#endif
 
 #include "renderers/PathTracingRenderer.h"
 #include "renderers/PickingRenderer.h"
@@ -41,6 +43,10 @@ public:
 	void render(Camera *camera, RHITextureRef result_texture, const ViewSettings &view_settings = {});
 	void pick(glm::vec2 uv, eastl::function<void(entt::entity)> callback);
 	void setOutlinedEntities(const eastl::vector<entt::entity> &entities);
+
+	void requestDDGIBake() { ddgi_bake_requested = true; }
+	void reloadDDGICache();
+	const DDGIRenderer &getDDGIRenderer() const { return ddgi_renderer; }
 
 	Ref<RayTracingScene> getCurrentRayTracingScene() const { return rt_scene; }
 public:
@@ -110,7 +116,9 @@ public:
 
 	SkyRenderer sky_renderer;
 	DefferedLightingRenderer defferred_lighting_renderer;
+#if SOLIS_ENABLE_RTXDI
 	RTXDIRenderer rtxdi_renderer;
+#endif
 	DefferedCompositeRenderer deffered_composite_renderer;
 	PostProcessingRenderer post_renderer;
 	DebugRenderer debug_renderer;
@@ -119,6 +127,10 @@ public:
 	SSRRenderer ssr_renderer;
 	DDGIRenderer ddgi_renderer;
 	UpscaleRenderer upscale_renderer;
+
+	bool ddgi_scene_dirty = false;
+	bool ddgi_bake_requested = false;
+	eastl::string get_ddgi_cache_path() const;
 
 	PathTracingRenderer path_tracing_renderer;
 	PickingRenderer picking_renderer;

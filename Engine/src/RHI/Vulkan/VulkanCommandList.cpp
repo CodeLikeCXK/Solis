@@ -330,6 +330,42 @@ void VulkanCommandList::copyTextureToBuffer(RHITexture *src, RHIBuffer *dst)
 	vkCmdCopyImageToBuffer(cmd_buffer, native_src_texture->getImage(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, native_dst_buffer->getBuffer(), 1, &region);
 }
 
+void VulkanCommandList::copyTextureSliceToBuffer(RHITexture *src, uint32_t mip, uint32_t array_slice, RHIBuffer *dst, uint64_t dst_offset)
+{
+	VulkanTexture *native_src_texture = (VulkanTexture *)src;
+	VulkanBuffer *native_dst_buffer = (VulkanBuffer *)dst;
+
+	native_src_texture->transitState(this, ResourceState::COPY_SRC);
+	native_dst_buffer->transitState(this, ResourceState::COPY_DST);
+
+	VkBufferImageCopy region{};
+	region.bufferOffset = dst_offset;
+	region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+	region.imageSubresource.mipLevel = mip;
+	region.imageSubresource.baseArrayLayer = array_slice;
+	region.imageSubresource.layerCount = 1;
+	region.imageExtent = {src->getWidth(mip), src->getHeight(mip), 1};
+	vkCmdCopyImageToBuffer(cmd_buffer, native_src_texture->getImage(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, native_dst_buffer->getBuffer(), 1, &region);
+}
+
+void VulkanCommandList::copyBufferToTextureSlice(RHIBuffer *src, uint64_t src_offset, RHITexture *dst, uint32_t mip, uint32_t array_slice)
+{
+	VulkanBuffer *native_src_buffer = (VulkanBuffer *)src;
+	VulkanTexture *native_dst_texture = (VulkanTexture *)dst;
+
+	native_src_buffer->transitState(this, ResourceState::COPY_SRC);
+	native_dst_texture->transitState(this, ResourceState::COPY_DST);
+
+	VkBufferImageCopy region{};
+	region.bufferOffset = src_offset;
+	region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+	region.imageSubresource.mipLevel = mip;
+	region.imageSubresource.baseArrayLayer = array_slice;
+	region.imageSubresource.layerCount = 1;
+	region.imageExtent = {dst->getWidth(mip), dst->getHeight(mip), 1};
+	vkCmdCopyBufferToImage(cmd_buffer, native_src_buffer->getBuffer(), native_dst_texture->getImage(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+}
+
 
 void VulkanCommandList::beginDebugLabel(const char *label, glm::vec3 color, uint32_t line, const char *source, size_t source_size, const char *function, size_t function_size)
 {

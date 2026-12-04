@@ -2,8 +2,8 @@
 #include "../bindless.h"
 #include "culling.h"
 
-static ByteAddressBuffer lod_groups_buffer = ResourceDescriptorHeap[global_meshlets_lod_groups_buffer_id];
-static ByteAddressBuffer lod_nodes_buffer  = ResourceDescriptorHeap[global_lod_nodes_buffer_id];
+#define lod_groups_buffer BINDLESS_BAB(global_meshlets_lod_groups_buffer_id)
+#define lod_nodes_buffer BINDLESS_BAB(global_lod_nodes_buffer_id)
 
 LODGroup getLODGroup(uint lod_groups_offset, uint local_group_id)
 {

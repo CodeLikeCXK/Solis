@@ -8,7 +8,9 @@
 
 Ref<Scene> Scene::current_scene;
 
+#if SOLIS_ENABLE_PHYSX
 using namespace physx;
+#endif
 
 Scene::Scene()
 {
@@ -183,6 +185,7 @@ Entity Scene::duplicateEntity(entt::entity id)
 
 void Scene::saveFile(const eastl::string &filename)
 {
+	source_path = filename;
 	std::ofstream file(filename.c_str());
 	YAML::Emitter out(file);
 
@@ -230,6 +233,7 @@ void Scene::saveFile(const eastl::string &filename)
 
 void Scene::loadFile(const eastl::string &filename)
 {
+	source_path = filename;
 	YAML::Node root = YAML::LoadFile(filename.c_str());
 
 	for (auto entity : root["Entities"])
@@ -258,6 +262,12 @@ void Scene::loadFile(const eastl::string &filename)
 
 	gRenderSettings = RenderSettings();
 	ReflectionYaml::readFields(root["Settings"]["Render"], Reflected<RenderSettings>::getInfo(), &gRenderSettings);
+	if (!engine_ray_tracing && gRenderSettings.ddgi.mode == DDGI_MODE_DYNAMIC_RT)
+		gRenderSettings.ddgi.mode = DDGI_MODE_STATIC_CACHE;
+	if (ddgi_mode.get() >= 0)
+		gRenderSettings.ddgi.mode = static_cast<DDGIMode>(ddgi_mode.get());
+	if (ddgi_enabled.get() >= 0)
+		gRenderSettings.ddgi.enabled = (ddgi_enabled.get() != 0);
 	ReflectionYaml::readFields(root["Sequence"], Reflected<Sequence>::getInfo(), &sequence);
 }
 

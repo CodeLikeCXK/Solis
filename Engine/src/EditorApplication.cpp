@@ -1,4 +1,4 @@
-﻿#include "pch.h"
+#include "pch.h"
 #include "EditorApplication.h"
 #include "Assets/AssetManager.h"
 #include "Scene/Entity.h"
@@ -22,7 +22,9 @@
 #include "FrameGraph/FrameGraphUtils.h"
 #include "Physics/PhysXWrapper.h"
 
+#if SOLIS_ENABLE_PHYSX
 using namespace physx;
+#endif
 
 static bool is_play = false;
 static const std::filesystem::path EDITOR_SETTINGS_PATH = "configs/user.editor_settings";
@@ -270,6 +272,7 @@ void EditorApplication::init()
 	debug_panel.debug_renderer = &scene_renderer->debug_renderer;
 	debug_panel.geometry_streaming = &scene_renderer->geometry_streaming;
 	debug_panel.mitsuba_bridge = &mitsuba_bridge;
+	render_settings_panel.scene_renderer = scene_renderer;
 
 	asset_browser_panel.init();
 

@@ -36,9 +36,15 @@ void MSMainMeshlet(uint group_index : SV_GroupIndex, uint group_id : SV_GroupID,
 		indices[j] = loadMeshletTriangle(j, draw);
 }
 
-VS_OUTPUT VSMainMeshlet(uint instance_id : INSTANCE_ID, uint vertex_id : SV_VertexID)
+VS_OUTPUT VSMainMeshlet(uint instance_id : SV_InstanceID, uint vertex_id : SV_VertexID)
 {
 	MeshletDraw draw = fetchMeshletDraw(instance_id);
+	if (vertex_id >= draw.meshlet.getTriangleCount() * 3)
+	{
+		VS_OUTPUT o = (VS_OUTPUT)0;
+		o.outPos = float4(asfloat(0x7FC00000), asfloat(0x7FC00000), asfloat(0x7FC00000), 1.0);
+		return o;
+	}
 	RawVertexData raw_vertex = loadMeshletVertex(loadMeshletIndex(vertex_id, draw), draw);
 	return shadowOutput(raw_vertex.position, raw_vertex.uv, draw.instance);
 }

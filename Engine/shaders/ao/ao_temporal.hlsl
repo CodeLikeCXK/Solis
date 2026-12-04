@@ -18,15 +18,23 @@ cbuffer Constants : register(b0)
 	float antilag_window_scale;
 };
 
-static Texture2D<float> noisy_texture = ResourceDescriptorHeap[noisy_tex_id];
-static Texture2D<float4> history_texture = ResourceDescriptorHeap[history_tex_id];
-static Texture2D<float> view_depth_texture = ResourceDescriptorHeap[view_depth_tex_id];
-static Texture2D<float2> motion_vectors_texture = ResourceDescriptorHeap[motion_vectors_tex_id];
+#define noisy_texture BINDLESS_TEX2D_F1(noisy_tex_id)
+#define history_texture BINDLESS_TEX2D(history_tex_id)
+#define view_depth_texture BINDLESS_TEX2D_F1(view_depth_tex_id)
+#define motion_vectors_texture BINDLESS_TEX2D_F2(motion_vectors_tex_id)
+#ifdef VULKAN
 [[vk::image_format("rgba16f")]]
 static RWTexture2D<float4> accumulated_texture = ResourceDescriptorHeap[accumulated_tex_id];
+#else
+#define accumulated_texture BINDLESS_RWTEX2D_F4(accumulated_tex_id)
+#endif
 #if WRITE_OUTPUT
+	#ifdef VULKAN
 	[[vk::image_format("r8")]]
 	static RWTexture2D<float> output_texture = ResourceDescriptorHeap[output_tex_id];
+	#else
+	#define output_texture BINDLESS_RWTEX2D_F1(output_tex_id)
+	#endif
 #endif
 
 static int2 resolution = getScaledRenderResolution(resolution_scale);

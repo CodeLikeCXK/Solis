@@ -9,7 +9,7 @@
 #include "Utils/FileMemory.h"
 
 static const char *CACHE_PATH = "cache/shader_cache.cache";
-static const uint32_t CACHE_FORMAT_VERSION = 1;
+static const uint32_t CACHE_FORMAT_VERSION = 2;
 
 class CustomIncludeHandler : public IDxcIncludeHandler
 {
@@ -115,31 +115,50 @@ ShaderCompiler::Result ShaderCompiler::compile(eastl::wstring path, ShaderType t
 		args.push_back(L"-Qembed_debug");
 	}
 
+	const bool use_sm62_bindless = !gDynamicRHI->isVulkan() && !gDynamicRHI->getCaps().supports_sm66_bindless;
+
 	args.push_back(L"-T");
 	if (type == ShaderType::VERTEX)
 	{
-		args.push_back(L"vs_6_6");
+		args.push_back(use_sm62_bindless ? L"vs_6_2" : L"vs_6_6");
 	} else if (type == ShaderType::FRAGMENT)
 	{
-		args.push_back(L"ps_6_6");
+		args.push_back(use_sm62_bindless ? L"ps_6_2" : L"ps_6_6");
 	} else if (type == ShaderType::COMPUTE)
 	{
-		args.push_back(L"cs_6_6");
-	} else if (type == ShaderType::RAY_GENERATION)
+		args.push_back(use_sm62_bindless ? L"cs_6_2" : L"cs_6_6");
+	} else if (type == ShaderType::RAY_GENERATION || type == ShaderType::MISS || type == ShaderType::CLOSEST_HIT)
 	{
-		args.push_back(L"lib_6_6");
-	} else if (type == ShaderType::MISS)
-	{
-		args.push_back(L"lib_6_6");
-	} else if (type == ShaderType::CLOSEST_HIT)
-	{
+		if (use_sm62_bindless)
+		{
+			CORE_ERROR("ShaderCompiler: Ray tracing shader requested without SM 6.6 / RT support");
+			return {};
+		}
 		args.push_back(L"lib_6_6");
 	} else if (type == ShaderType::TASK)
 	{
+		if (use_sm62_bindless)
+		{
+			CORE_ERROR("ShaderCompiler: Task shader requested without Mesh Shader support");
+			return {};
+		}
 		args.push_back(L"as_6_6");
 	} else if (type == ShaderType::MESH)
 	{
+		if (use_sm62_bindless)
+		{
+			CORE_ERROR("ShaderCompiler: Mesh shader requested without Mesh Shader support");
+			return {};
+		}
 		args.push_back(L"ms_6_6");
+	}
+
+	if (use_sm62_bindless)
+	{
+		args.push_back(L"-D");
+		args.push_back(L"DX12_SM62_BINDLESS=1");
+		args.push_back(L"-HV");
+		args.push_back(L"2021");
 	}
 
 	args.push_back(DXC_ARG_PACK_MATRIX_COLUMN_MAJOR);
@@ -227,26 +246,25 @@ ShaderCompiler::Result ShaderCompiler::compile(eastl::wstring path, ShaderType t
 		if (include_handler.file_used_error)
 			return false;
 
+		HRESULT result_status = S_OK;
+		dxc_results->GetStatus(&result_status);
+
 		ComPtr<IDxcBlobUtf8> pErrors = nullptr;
 		dxc_results->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&pErrors), nullptr);
-		if (pErrors != nullptr && pErrors->GetStringLength() != 0)
-		{
-			CORE_WARN("Warnings and Errors:\n{}\n", pErrors->GetStringPointer());
-			eastl::string message = "Fix shader error: \n";
-			message += pErrors->GetStringPointer();
-			MessageBoxA(NULL, message.c_str(), NULL, MB_OK);
-			return false;
-		}
-
-		// Quit if the compilation failed.
-		HRESULT result_status;
-		dxc_results->GetStatus(&result_status);
 		if (FAILED(result_status))
 		{
-			CORE_ERROR("Compilation Failed\n");
-			eastl::string message = "Fix shader errors";
-			MessageBoxA(NULL, message.c_str(), NULL, MB_OK);
+			eastl::string err_msg = (pErrors != nullptr && pErrors->GetStringLength() != 0) ? pErrors->GetStringPointer() : "Unknown DXC compilation failure";
+			CORE_ERROR("Shader compilation failed:\n{}\n", err_msg.c_str());
+			if (!engine_quit_after_screenshot)
+			{
+				eastl::string message = "Fix shader error:\n" + err_msg;
+				MessageBoxA(NULL, message.c_str(), "Shader Compiler Error", MB_OK);
+			}
 			return false;
+		}
+		if (pErrors != nullptr && pErrors->GetStringLength() != 0)
+		{
+			CORE_WARN("Shader compilation warnings:\n{}\n", pErrors->GetStringPointer());
 		}
 		return true;
 	};
@@ -277,7 +295,14 @@ ShaderCompiler::Result ShaderCompiler::compile(eastl::wstring path, ShaderType t
 	// Recalculate cache only if its empty or any used file changed
 	if (entry.bytecode.empty() || sources_hash != entry.sources_hash)
 	{
-		while (try_compile_shader() == false);
+		if (engine_quit_after_screenshot)
+		{
+			if (!try_compile_shader())
+				return {};
+		} else
+		{
+			while (try_compile_shader() == false);
+		}
 
 		ComPtr<IDxcBlob> bytecode;
 		dxc_results->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(&bytecode), nullptr);

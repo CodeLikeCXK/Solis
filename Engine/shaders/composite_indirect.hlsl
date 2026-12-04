@@ -27,8 +27,8 @@ cbuffer UBO : register(b0)
 	float ambient_occlusion_intensity;
 };
 
-static TextureCube irradiance_tex = ResourceDescriptorHeap[irradiance_tex_id];
-static TextureCube prefilter_tex = ResourceDescriptorHeap[prefilter_tex_id];
+#define irradiance_tex BINDLESS_TEXCUBE(irradiance_tex_id)
+#define prefilter_tex BINDLESS_TEXCUBE(prefilter_tex_id)
 
 PSOutput PSMain(VSInput input)
 {
@@ -61,7 +61,7 @@ PSOutput PSMain(VSInput input)
 
 	float2 brdf_uv = float2(NdotV, 1.0 - roughness);
 	
-	Texture2D brdf_lut_tex = ResourceDescriptorHeap[brdf_lut_tex_id];
+	Texture2D brdf_lut_tex = BINDLESS_TEX2D(brdf_lut_tex_id);
 	float3 brdf_lut = brdf_lut_tex.Sample(linear_clamp_sampler, brdf_uv).rgb;
 
 	float3 reflection = normalize(reflect(-v, normal));

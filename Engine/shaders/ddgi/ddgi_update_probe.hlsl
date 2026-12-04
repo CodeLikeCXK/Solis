@@ -12,17 +12,26 @@ cbuffer Constants : register(b1)
 	uint metadata_atlas_tex_id;
 };
 
-static StructuredBuffer<uint> probes_to_update = ResourceDescriptorHeap[probes_to_update_buffer_id];
+#define probes_to_update BINDLESS_BAB(probes_to_update_buffer_id)
 
 #ifdef IRRADIANCE
+	#ifdef VULKAN
 	[[vk::image_format("rgba16f")]]
 	static RWTexture2DArray<float4> output_atlas = ResourceDescriptorHeap[output_atlas_tex_id];
 
 	[[vk::image_format("rgba16f")]]
 	static RWTexture2DArray<float4> metadata_atlas = ResourceDescriptorHeap[metadata_atlas_tex_id];
+	#else
+	#define output_atlas BINDLESS_RWTEX2D_ARRAY_F4(output_atlas_tex_id)
+	#define metadata_atlas BINDLESS_RWTEX2D_ARRAY_F4(metadata_atlas_tex_id)
+	#endif
 #else
+	#ifdef VULKAN
 	[[vk::image_format("rg16f")]]
 	static RWTexture2DArray<float2> output_atlas = ResourceDescriptorHeap[output_atlas_tex_id];
+	#else
+	#define output_atlas BINDLESS_RWTEX2D_ARRAY_F2(output_atlas_tex_id)
+	#endif
 #endif
 
 groupshared float4 ray_data_cache[TRACE_TEXELS * TRACE_TEXELS];
@@ -64,7 +73,7 @@ void WriteOctahedronBorder(uint3 texel_coord, uint2 oct_texel)
 [numthreads(NUM_TEXELS, NUM_TEXELS, 1)]
 void CSMain(CSInput input)
 {
-	uint probe_id = probes_to_update[input.group_id.x];
+	uint probe_id = probes_to_update.Load(input.group_id.x * 4);
 
 	uint3 probe_coord = GetProbeGridCoords(volume, probe_id);
 	uint cascade_id = GetProbeCascade(volume, probe_id);
@@ -76,7 +85,7 @@ void CSMain(CSInput input)
 	float2 oct_coord = GetNormalizedOctahedralCoordinates(int2(input.group_thread_id.xy) - 1, NUM_TEXELS - 2);
 	float3 texel_direction = GetOctahedralDirection(oct_coord);
 
-	StructuredBuffer<float4> ray_data_buffer = ResourceDescriptorHeap[ray_data_buffer_id];
+	StructuredBuffer<float4> ray_data_buffer = BINDLESS_SB_FLOAT4(ray_data_buffer_id);
 	for (uint cache_index = input.group_index; cache_index < volume.rays_per_probe; cache_index += NUM_TEXELS * NUM_TEXELS)
 		ray_data_cache[cache_index] = ray_data_buffer[GetRayDataIndex(input.group_id.x, cache_index, volume)];
 	GroupMemoryBarrierWithGroupSync();

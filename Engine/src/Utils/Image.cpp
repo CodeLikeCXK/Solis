@@ -5,11 +5,14 @@
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image_write.h>
 #include <tinyexr.h>
+#if SOLIS_ENABLE_COMPRESSONATOR
 #include <compressonator.h>
+#endif
 #include <glm/gtc/packing.hpp>
 #include "Utils/FileMemory.h"
 #include "Utils/FileStream.h"
 
+#if SOLIS_ENABLE_COMPRESSONATOR
 static CMP_FORMAT to_cmp_format(Format format)
 {
 	switch (format)
@@ -26,6 +29,7 @@ static CMP_FORMAT to_cmp_format(Format format)
 	}
 	return CMP_FORMAT_Unknown;
 }
+#endif
 
 Image::Image(eastl::string path)
 {
@@ -152,8 +156,6 @@ void Image::removeMips(uint32_t first_mip, uint32_t count)
 
 void Image::convert(Format new_format)
 {
-	CMP_FORMAT src_cmp_format = to_cmp_format(format);
-	CMP_FORMAT dst_cmp_format = to_cmp_format(new_format);
 	if (format == Format::R32G32B32A32_SFLOAT && new_format == Format::R16G16B16A16_SFLOAT)
 	{
 		copy_mapped_file();
@@ -164,7 +166,13 @@ void Image::convert(Format new_format)
 		for (size_t i = 0; i < value_count; i++)
 			dst[i] = glm::packHalf1x16(glm::clamp(src[i], -65504.0f, 65504.0f));
 		data = eastl::move(converted_data);
-	} else if (src_cmp_format != dst_cmp_format)
+		format = new_format;
+		return;
+	}
+#if SOLIS_ENABLE_COMPRESSONATOR
+	CMP_FORMAT src_cmp_format = to_cmp_format(format);
+	CMP_FORMAT dst_cmp_format = to_cmp_format(new_format);
+	if (src_cmp_format != dst_cmp_format)
 	{
 		copy_mapped_file();
 		CMP_CompressOptions options{};
@@ -203,6 +211,19 @@ void Image::convert(Format new_format)
 		data = eastl::move(converted_data);
 	}
 	format = new_format;
+#else
+	if (new_format == Format::BC1_SRGB || new_format == Format::BC3_SRGB || new_format == Format::BC7_SRGB)
+	{
+		if (format == Format::R8G8B8A8_UNORM)
+			format = Format::R8G8B8A8_SRGB;
+		return;
+	}
+	if (new_format == Format::BC1_UNORM || new_format == Format::BC3_UNORM || new_format == Format::BC5_UNORM || new_format == Format::BC7_UNORM)
+	{
+		return;
+	}
+	format = new_format;
+#endif
 }
 
 void Image::load(eastl::string path)

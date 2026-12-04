@@ -1,5 +1,27 @@
 #pragma once
 
+#ifndef SOLIS_ENABLE_VULKAN
+#define SOLIS_ENABLE_VULKAN 1
+#endif
+#ifndef SOLIS_ENABLE_PHYSX
+#define SOLIS_ENABLE_PHYSX 1
+#endif
+#ifndef SOLIS_ENABLE_COMPRESSONATOR
+#define SOLIS_ENABLE_COMPRESSONATOR 1
+#endif
+#ifndef SOLIS_ENABLE_PIX
+#define SOLIS_ENABLE_PIX 1
+#endif
+#ifndef SOLIS_ENABLE_STREAMLINE
+#define SOLIS_ENABLE_STREAMLINE 1
+#endif
+#ifndef SOLIS_ENABLE_AGILITY_SDK
+#define SOLIS_ENABLE_AGILITY_SDK 1
+#endif
+#ifndef SOLIS_ENABLE_RTXDI
+#define SOLIS_ENABLE_RTXDI 1
+#endif
+
 #include <vector>
 #include <unordered_map>
 #include <unordered_set>
@@ -39,14 +61,22 @@
 #include <wrl.h>
 using Microsoft::WRL::ComPtr;
 
+#if SOLIS_ENABLE_VULKAN
 #define GLFW_INCLUDE_VULKAN
+#endif
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3.h>
+#if SOLIS_ENABLE_VULKAN
 #include "vulkan/vulkan.h"
+#endif
 
+#if defined(_M_ARM64)
+#define GLM_FORCE_PURE
+#else
+#define GLM_FORCE_DEFAULT_ALIGNED_GENTYPES
+#endif
 #define GLM_ENABLE_EXPERIMENTAL
 #define GLM_FORCE_RADIANS
-#define GLM_FORCE_DEFAULT_ALIGNED_GENTYPES
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
 #include "glm/glm.hpp"
 #include "glm/gtc/matrix_transform.hpp"
@@ -63,8 +93,8 @@ using Microsoft::WRL::ComPtr;
 
 #include "Utils/StringUtils.h"
 
-#define ENGINE_ASSERT(condition) assert(condition)
-#define ENGINE_ASSERT_MSG(condition, message) assert(condition && message)
+#define ENGINE_ASSERT(condition) do { if (!(condition)) { CORE_ERROR("ASSERT FAILED: {} ({}:{})", #condition, __FILE__, __LINE__); abort(); } } while (0)
+#define ENGINE_ASSERT_MSG(condition, message) do { if (!(condition)) { CORE_ERROR("ASSERT FAILED: {} - {} ({}:{})", #condition, message, __FILE__, __LINE__); abort(); } } while (0)
 
 template<typename T>
 struct EnableEnumBits

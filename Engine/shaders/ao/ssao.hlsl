@@ -18,7 +18,7 @@ cbuffer UBO : register(b0)
     float sample_radius;
 };
 
-static Texture2D noise_tex = ResourceDescriptorHeap[noise_tex_id];
+#define noise_tex BINDLESS_TEX2D(noise_tex_id)
 
 PSOutput PSMain(VSInput input)
 {
@@ -39,7 +39,7 @@ PSOutput PSMain(VSInput input)
 
     int2 depth_tex_dim;
     int2 noise_dim;
-    Texture2D depth_tex = ResourceDescriptorHeap[depth_tex_id];
+    Texture2D depth_tex = BINDLESS_TEX2D(depth_tex_id);
     depth_tex.GetDimensions(depth_tex_dim.x, depth_tex_dim.y);
     noise_tex.GetDimensions(noise_dim.x, noise_dim.y);
 

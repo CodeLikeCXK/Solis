@@ -12,7 +12,7 @@ class VulkanBottomLevelAccelerationStructure final: public RHIBottomLevelAcceler
 public:
 	~VulkanBottomLevelAccelerationStructure();
 
-	void build(const eastl::vector<RayTracingGeometry> &geometries) override;
+	void build(RHICommandList *cmd_list, const eastl::vector<RayTracingGeometry> &geometries) override;
 
 	std::unique_ptr<VkAccelerationStructureResource> handle;
 	uint64_t deviceAddress = 0;

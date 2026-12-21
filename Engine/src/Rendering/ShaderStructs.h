@@ -100,6 +100,7 @@ struct MeshGPU
 	uint32_t root_group_offset;
 	uint32_t lod_nodes_offset; // offset in global lod_nodes buffer
 	float position_scale; // quantized positions scaler
+	uint32_t root_page_address;
 };
 
 struct LODGroup

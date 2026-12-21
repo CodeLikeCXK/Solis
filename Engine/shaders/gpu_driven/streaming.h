@@ -1,5 +1,5 @@
 #pragma once
-#include "../bindless.h"
+#include "../meshlet.h"
 #include "culling.h"
 
 static ByteAddressBuffer lod_groups_buffer = ResourceDescriptorHeap[global_meshlets_lod_groups_buffer_id];

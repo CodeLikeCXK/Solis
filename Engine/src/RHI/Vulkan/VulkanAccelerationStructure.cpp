@@ -2,9 +2,9 @@
 #include "VulkanAccelerationStructure.h"
 #include "RHI/Vulkan/VulkanDynamicRHI.h"
 
-static void build_acceleration_structure(const VkAccelerationStructureBuildGeometryInfoKHR &build_info, const VkAccelerationStructureBuildRangeInfoKHR *const *range_infos)
+static void build_acceleration_structure(RHICommandList *cmd_list, const VkAccelerationStructureBuildGeometryInfoKHR &build_info, const VkAccelerationStructureBuildRangeInfoKHR *const *range_infos)
 {
-	VkCommandBuffer cmd_buffer = ((VulkanCommandList *)gDynamicRHI->getUploadCmdList())->cmd_buffer;
+	VkCommandBuffer cmd_buffer = ((VulkanCommandList *)cmd_list)->cmd_buffer;
 
 	// Wait while last frame done using AS
 	VulkanUtils::cmdMemoryBarrier(cmd_buffer,
@@ -24,7 +24,7 @@ VulkanBottomLevelAccelerationStructure::~VulkanBottomLevelAccelerationStructure(
 	gDynamicRHI->releaseGPUResource(handle.release());
 }
 
-void VulkanBottomLevelAccelerationStructure::build(const eastl::vector<RayTracingGeometry> &geometries)
+void VulkanBottomLevelAccelerationStructure::build(RHICommandList *cmd_list, const eastl::vector<RayTracingGeometry> &geometries)
 {
 	if (geometries.empty()) return;
 
@@ -126,7 +126,7 @@ void VulkanBottomLevelAccelerationStructure::build(const eastl::vector<RayTracin
 	for (auto &build_range : build_range_infos)
 		accelerationBuildStructureRangeInfos.push_back(&build_range);
 
-	build_acceleration_structure(accelerationBuildGeometryInfo, accelerationBuildStructureRangeInfos.data());
+	build_acceleration_structure(cmd_list, accelerationBuildGeometryInfo, accelerationBuildStructureRangeInfos.data());
 
 
 	VkAccelerationStructureDeviceAddressInfoKHR accelerationDeviceAddressInfo{};
@@ -280,5 +280,5 @@ void VulkanTopLevelAccelerationStructure::build(const eastl::vector<RayTracingIn
 	accelerationStructureBuildRangeInfo.transformOffset = 0;
 	VkAccelerationStructureBuildRangeInfoKHR *accelerationBuildStructureRangeInfo = &accelerationStructureBuildRangeInfo;
 
-	build_acceleration_structure(accelerationStructureBuildGeometryInfo, &accelerationBuildStructureRangeInfo);
+	build_acceleration_structure(gDynamicRHI->getUploadCmdList(), accelerationStructureBuildGeometryInfo, &accelerationBuildStructureRangeInfo);
 }

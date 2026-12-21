@@ -41,7 +41,7 @@ float traceOcclusionRay(RaytracingAccelerationStructure tlas, float3 origin, flo
 	ray_query.TraceRayInline(tlas, RAY_FLAG_NONE, RAY_TRACING_MASK_SHADOW, ray);
 	while (ray_query.Proceed())
 	{
-		if (!isAlphaClipped(ray_query.CandidateInstanceID(), ray_query.CandidatePrimitiveIndex(), ray_query.CandidateTriangleBarycentrics()))
+		if (!isAlphaClipped(ray_query.CandidateInstanceID(), ray_query.CandidateGeometryIndex(), ray_query.CandidatePrimitiveIndex(), ray_query.CandidateTriangleBarycentrics()))
 			ray_query.CommitNonOpaqueTriangleHit();
 	}
 

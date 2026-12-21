@@ -1,4 +1,5 @@
-#include "../meshlet_vertex.h"
+#include "../meshlet_draw.h"
+#include "../vertex_fetch.h"
 
 struct VS_OUTPUT
 {
@@ -28,18 +29,18 @@ void MSMainMeshlet(uint group_index : SV_GroupIndex, uint group_id : SV_GroupID,
 
 	for (uint i = group_index; i < vertex_count; i += 32)
 	{
-		RawVertexData raw_vertex = loadMeshletVertex(i, draw);
+		RawVertexData raw_vertex = loadMeshletVertex(i, draw.meshlet, draw.mesh, draw.vertices_address);
 		verts[i] = shadowOutput(raw_vertex.position, raw_vertex.uv, draw.instance);
 	}
 
 	for (uint j = group_index; j < triangle_count; j += 32)
-		indices[j] = loadMeshletTriangle(j, draw);
+		indices[j] = loadMeshletTriangle(j, draw.triangles_address);
 }
 
 VS_OUTPUT VSMainMeshlet(uint instance_id : INSTANCE_ID, uint vertex_id : SV_VertexID)
 {
 	MeshletDraw draw = fetchMeshletDraw(instance_id);
-	RawVertexData raw_vertex = loadMeshletVertex(loadMeshletIndex(vertex_id, draw), draw);
+	RawVertexData raw_vertex = loadMeshletVertex(loadMeshletIndex(vertex_id, draw.triangles_address), draw.meshlet, draw.mesh, draw.vertices_address);
 	return shadowOutput(raw_vertex.position, raw_vertex.uv, draw.instance);
 }
 

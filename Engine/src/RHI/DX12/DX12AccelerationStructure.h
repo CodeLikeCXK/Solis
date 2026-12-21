@@ -5,7 +5,7 @@
 class DX12BottomLevelAccelerationStructure final: public RHIBottomLevelAccelerationStructure
 {
 public:
-	void build(const eastl::vector<RayTracingGeometry> &geometries) override;
+	void build(RHICommandList *cmd_list, const eastl::vector<RayTracingGeometry> &geometries) override;
 
 	RHIBufferRef buffer;
 };

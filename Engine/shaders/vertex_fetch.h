@@ -4,7 +4,7 @@
 template<typename T>
 T GetMeshVertexData(uint buffer_index, uint buffer_offset, uint vertex_id, uint vertex_stride)
 {
-	ByteAddressBuffer buffer = ResourceDescriptorHeap[buffer_index];
+	ByteAddressBuffer buffer = BINDLESS_BAB(buffer_index);
 	return buffer.Load<T>(vertex_stride * vertex_id + buffer_offset);
 }
 

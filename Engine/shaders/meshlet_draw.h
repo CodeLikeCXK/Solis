@@ -10,9 +10,9 @@ cbuffer GeometryPassConstants : register(b0)
 	uint page_table_buffer_id;
 };
 
-static StructuredBuffer<CullView> cull_views = ResourceDescriptorHeap[cull_views_buffer_id];
-static StructuredBuffer<MeshletCandidate> visible_meshlets_buffer = ResourceDescriptorHeap[visible_meshlets_buffer_id];
-static ByteAddressBuffer page_table = ResourceDescriptorHeap[page_table_buffer_id];
+#define cull_views BINDLESS_SB(CullView, cull_views_buffer_id)
+#define visible_meshlets_buffer BINDLESS_SB(MeshletCandidate, visible_meshlets_buffer_id)
+#define page_table BINDLESS_BAB(page_table_buffer_id)
 
 struct MeshletDraw
 {

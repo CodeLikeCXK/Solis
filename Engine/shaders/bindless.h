@@ -23,6 +23,7 @@
 	TextureCube<float4> g_bindless_texcube_f4[] : register(t0, space16);
 	Texture3D<float4> g_bindless_tex3d_f4[] : register(t0, space17);
 	ByteAddressBuffer g_bindless_bab[] : register(t0, space18);
+	Texture3D<float> g_bindless_tex3d_f1[] : register(t0, space19);
 
 	RWByteAddressBuffer g_bindless_rwbab[] : register(u0, space20);
 	RWTexture2D<float> g_bindless_rwtex2d_f1[] : register(u0, space21);
@@ -51,6 +52,7 @@
 	#define BINDLESS_TEX2D_ARRAY(idx) g_bindless_tex2d_array_f4[NonUniformResourceIndex(idx)]
 	#define BINDLESS_TEXCUBE(idx) g_bindless_texcube_f4[NonUniformResourceIndex(idx)]
 	#define BINDLESS_TEX3D(idx) g_bindless_tex3d_f4[NonUniformResourceIndex(idx)]
+	#define BINDLESS_TEX3D_F1(idx) g_bindless_tex3d_f1[NonUniformResourceIndex(idx)]
 	#define BINDLESS_BAB(idx) g_bindless_bab[NonUniformResourceIndex(idx)]
 
 	#define BINDLESS_RWBAB(idx) g_bindless_rwbab[NonUniformResourceIndex(idx)]
@@ -98,6 +100,7 @@
 	#define BINDLESS_TEX2D_ARRAY(idx) ((Texture2DArray<float4>)ResourceDescriptorHeap[idx])
 	#define BINDLESS_TEXCUBE(idx) ((TextureCube<float4>)ResourceDescriptorHeap[idx])
 	#define BINDLESS_TEX3D(idx) ((Texture3D<float4>)ResourceDescriptorHeap[idx])
+	#define BINDLESS_TEX3D_F1(idx) ((Texture3D<float>)ResourceDescriptorHeap[idx])
 	#define BINDLESS_BAB(idx) ((ByteAddressBuffer)ResourceDescriptorHeap[idx])
 
 	#define BINDLESS_RWBAB(idx) ((RWByteAddressBuffer)ResourceDescriptorHeap[idx])

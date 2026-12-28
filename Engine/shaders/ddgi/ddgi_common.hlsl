@@ -422,7 +422,7 @@ float4 SampleMeanRadiance(float3 world_position, DDGIVolume volume, uint cascade
 	texel.y += float(cascade_id) * volume.size.y;
 	float3 uv = texel / float3(volume.size.x, volume.size.y * float(volume.cascades_count), volume.size.z);
 
-	Texture3D mean_radiance_texture = ResourceDescriptorHeap[ddgi_mean_radiance_tex_id];
+	Texture3D mean_radiance_texture = BINDLESS_TEX3D(ddgi_mean_radiance_tex_id);
 	return mean_radiance_texture.SampleLevel(linear_clamp_sampler, uv, 0);
 }
 

@@ -1,7 +1,7 @@
 #include "volumetric_common.hlsl"
 
-static Texture2D<float4> scattering_texture = ResourceDescriptorHeap[scattering_tex_id];
-static Texture2D<float4> transmittance_texture = ResourceDescriptorHeap[transmittance_tex_id];
+#define scattering_texture BINDLESS_TEX2D(scattering_tex_id)
+#define transmittance_texture BINDLESS_TEX2D(transmittance_tex_id)
 
 struct VSInput
 {
@@ -30,7 +30,7 @@ static const float DEPTH_TOLERANCE = 0.25;
 // Upsamples half res volumetric texture onto full res screen
 PSOutput PSMainUpsample(VSInput input)
 {
-	Texture2D<float> depth_texture = ResourceDescriptorHeap[depth_tex_id];
+	Texture2D<float> depth_texture = BINDLESS_TEX2D_F1(depth_tex_id);
 	int2 pixel = input.position.xy;
 	float2 uv = (pixel + 0.5) * render_resolution.zw;
 	int2 size = reconstruct_resolution;

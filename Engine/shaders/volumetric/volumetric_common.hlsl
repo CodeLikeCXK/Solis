@@ -43,6 +43,6 @@ float3 getViewDir(float2 uv)
 
 float getPixelRayLength(int2 pixel)
 {
-	Texture2D<float> ray_length = ResourceDescriptorHeap[ray_length_tex_id];
+	Texture2D<float> ray_length = BINDLESS_TEX2D_F1(ray_length_tex_id);
 	return ray_length.Load(int3(clamp(pixel, 0, int2(reconstruct_resolution) - 1), 0));
 }

@@ -283,23 +283,6 @@ Mesh getMesh(uint index)
 	return BINDLESS_SB(Mesh, meshes_buffer_id)[index];
 }
 
-Meshlet getMeshlet(uint meshlet_address)
-{
-	return BINDLESS_BAB(global_meshlets_geometry_buffer_id).Load<Meshlet>(meshlet_address);
-}
-
-template<typename T>
-T GetMeshVertexData(uint buffer_index, uint buffer_offset, uint vertex_id, uint vertex_stride)
-{
-	return BINDLESS_BAB(buffer_index).Load<T>(vertex_stride * vertex_id + buffer_offset);
-}
-
-template<typename T>
-T GetMeshVertexData(ByteAddressBuffer buffer, uint buffer_offset, uint vertex_id, uint vertex_stride)
-{
-	return buffer.Load<T>(vertex_stride * vertex_id + buffer_offset);
-}
-
 float3 getAxisScales(float4x4 transform)
 {
 	float3x3 axes = (float3x3)transpose(transform);
@@ -621,7 +604,6 @@ float3 LinearToSRGB(float3 l) {
 float4 LinearToSRGB(float4 l) {
 	return float4(LinearToSRGB(l.rgb), l.a);
 }
-#endif
 
 // Weights of the texels at offsets (0, 0), (1, 0), (0, 1), (1, 1)
 float4 getBilinearWeights(float2 fraction)
@@ -758,3 +740,4 @@ struct Moments
 		return clamp(value, mean - window, mean + window);
 	}
 };
+#endif

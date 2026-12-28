@@ -8,6 +8,9 @@ struct MeshletDecodeJob
 	uint first_vertex;
 	uint first_triangle;
 };
+BINDLESS_SB_DECL(MeshletDecodeJob, 46)
+BINDLESS_RWSB_DECL(float3, 60)
+BINDLESS_RWSB_DECL(uint3, 61)
 
 cbuffer Constants : register(b0)
 {
@@ -17,9 +20,9 @@ cbuffer Constants : register(b0)
 	uint job_count;
 };
 
-static StructuredBuffer<MeshletDecodeJob> jobs = ResourceDescriptorHeap[jobs_buffer_id];
-static RWStructuredBuffer<float3> vertices = ResourceDescriptorHeap[vertices_buffer_id];
-static RWStructuredBuffer<uint3> indices = ResourceDescriptorHeap[indices_buffer_id];
+#define jobs BINDLESS_SB(MeshletDecodeJob, jobs_buffer_id)
+#define vertices BINDLESS_RWSB(float3, vertices_buffer_id)
+#define indices BINDLESS_RWSB(uint3, indices_buffer_id)
 
 [numthreads(64, 1, 1)]
 void CSMain(uint3 thread_id : SV_DispatchThreadID)

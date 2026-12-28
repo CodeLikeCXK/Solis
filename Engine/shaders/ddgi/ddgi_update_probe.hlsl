@@ -29,6 +29,7 @@ cbuffer Constants : register(b1)
 	#else
 	#define output_atlas BINDLESS_RWTEX2D_ARRAY_F4(output_atlas_tex_id)
 	#define metadata_atlas BINDLESS_RWTEX2D_ARRAY_F4(metadata_atlas_tex_id)
+	#define mean_radiance_texture BINDLESS_RWTEX3D_F4(mean_radiance_tex_id)
 	#endif
 #else
 	#ifdef VULKAN

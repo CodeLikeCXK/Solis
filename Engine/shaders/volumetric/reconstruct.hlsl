@@ -3,12 +3,19 @@
 // Sharper history when moving, 48 texture loads instead of 8. Very corner case
 #define HISTORY_CATMULL_ROM 0
 
+#ifdef VULKAN
 [[vk::image_format("rgba16f")]]
 static RWTexture2D<float4> scattering_texture = ResourceDescriptorHeap[scattering_tex_id];
 [[vk::image_format("rgba16f")]]
 static RWTexture2D<float4> transmittance_texture = ResourceDescriptorHeap[transmittance_tex_id];
 static Texture2D<float4> history_scattering_texture = ResourceDescriptorHeap[history_scattering_tex_id];
 static Texture2D<float4> history_transmittance_texture = ResourceDescriptorHeap[history_transmittance_tex_id];
+#else
+#define scattering_texture BINDLESS_RWTEX2D_F4(scattering_tex_id)
+#define transmittance_texture BINDLESS_RWTEX2D_F4(transmittance_tex_id)
+#define history_scattering_texture BINDLESS_TEX2D(history_scattering_tex_id)
+#define history_transmittance_texture BINDLESS_TEX2D(history_transmittance_tex_id)
+#endif
 
 static const float MAX_HISTORY_LENGTH = 4.0;
 static const float CLAMP_SIGMA = 2.0;
@@ -107,9 +114,9 @@ void CSReconstruct(uint3 thread_id : SV_DispatchThreadID, uint3 group_id : SV_Gr
 {
 	// Fill shared
 	{
-		Texture2D<float2> ray_coords = ResourceDescriptorHeap[ray_coords_tex_id];
-		Texture2D<float4> ray_scattering = ResourceDescriptorHeap[ray_scattering_tex_id];
-		Texture2D<float4> ray_transmittance = ResourceDescriptorHeap[ray_transmittance_tex_id];
+		Texture2D<float2> ray_coords = BINDLESS_TEX2D_F2(ray_coords_tex_id);
+		Texture2D<float4> ray_scattering = BINDLESS_TEX2D(ray_scattering_tex_id);
+		Texture2D<float4> ray_transmittance = BINDLESS_TEX2D(ray_transmittance_tex_id);
 		int2 ray_size;
 		ray_coords.GetDimensions(ray_size.x, ray_size.y);
 

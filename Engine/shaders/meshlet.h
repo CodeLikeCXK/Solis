@@ -84,7 +84,7 @@ uint getPageAddress(ByteAddressBuffer page_table, uint page_table_offset, uint l
 
 Meshlet getMeshlet(uint meshlet_address)
 {
-	ByteAddressBuffer geometry = ResourceDescriptorHeap[global_meshlets_geometry_buffer_id];
+	ByteAddressBuffer geometry = BINDLESS_BAB(global_meshlets_geometry_buffer_id);
 	return geometry.Load<Meshlet>(meshlet_address);
 }
 
@@ -102,7 +102,7 @@ uint lowBits(uint value, uint bit_count)
 
 float3 loadMeshletPosition(uint vertex_id, Meshlet meshlet, float position_scale, uint vertices_address)
 {
-	ByteAddressBuffer geometry = ResourceDescriptorHeap[global_meshlets_geometry_buffer_id];
+	ByteAddressBuffer geometry = BINDLESS_BAB(global_meshlets_geometry_buffer_id);
 	uint3 position_bits = meshlet.getPositionBits();
 	uint bit_offset = vertex_id * (position_bits.x + position_bits.y + position_bits.z);
 	uint3 data = geometry.Load3(vertices_address + ((bit_offset >> 5) << 2));
@@ -126,7 +126,7 @@ float3 loadMeshletPosition(uint vertex_id, Meshlet meshlet, float position_scale
 
 uint3 loadMeshletTriangle(uint triangle_id, uint triangles_address)
 {
-	ByteAddressBuffer geometry = ResourceDescriptorHeap[global_meshlets_geometry_buffer_id];
+	ByteAddressBuffer geometry = BINDLESS_BAB(global_meshlets_geometry_buffer_id);
 	uint address = triangles_address + triangle_id * 3;
 	// every index is 1 byte (8 bits), three indices may happen in one uint or in two
 	uint low = geometry.Load(address & ~3u); // '& ~3u' is fast way of '/ 4 * 4'
@@ -143,7 +143,7 @@ uint3 loadMeshletTriangle(uint triangle_id, uint triangles_address)
 
 uint loadMeshletIndex(uint index_id, uint triangles_address)
 {
-	ByteAddressBuffer geometry = ResourceDescriptorHeap[global_meshlets_geometry_buffer_id];
+	ByteAddressBuffer geometry = BINDLESS_BAB(global_meshlets_geometry_buffer_id);
 	uint address = triangles_address + index_id;
 	uint word = geometry.Load(address & ~3u);
 	uint byte_shift = (address & 3) * 8;
@@ -162,7 +162,7 @@ RawVertexData loadMeshletVertex(uint vertex_id, Meshlet meshlet, Mesh mesh, uint
 {
 	// Vertex layout: positions (bit sequence, up to 48 bits each) padded to 4 bytes, then attributes:
 	// normal oct-snorm16 | [ tangent oct-snorm16 | sign int8 | pad 3B ] | [ uv float2 ]
-	ByteAddressBuffer geometry = ResourceDescriptorHeap[global_meshlets_geometry_buffer_id];
+	ByteAddressBuffer geometry = BINDLESS_BAB(global_meshlets_geometry_buffer_id);
 
 	bool has_tangent = (mesh.attribute_flags & MESH_ATTR_TANGENT) != 0;
 	bool has_uv = (mesh.attribute_flags & MESH_ATTR_UV) != 0;

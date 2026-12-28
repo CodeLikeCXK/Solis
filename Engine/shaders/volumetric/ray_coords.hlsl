@@ -1,10 +1,16 @@
 #include "volumetric_common.hlsl"
 
+#ifdef VULKAN
 static Texture2D<float> depth_texture = ResourceDescriptorHeap[depth_tex_id];
 [[vk::image_format("r16f")]]
 static RWTexture2D<float> ray_length_texture = ResourceDescriptorHeap[ray_length_tex_id];
 [[vk::image_format("rg32f")]]
 static RWTexture2D<float2> ray_coords_texture = ResourceDescriptorHeap[ray_coords_tex_id];
+#else
+#define depth_texture BINDLESS_TEX2D_F1(depth_tex_id)
+#define ray_length_texture BINDLESS_RWTEX2D_F1(ray_length_tex_id)
+#define ray_coords_texture BINDLESS_RWTEX2D_F2(ray_coords_tex_id)
+#endif
 
 // Half resolution (in both axes) of screen resolution used
 // Every second pixel gets farther/nearest of 4 taps of full resolution

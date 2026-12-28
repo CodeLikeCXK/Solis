@@ -1,19 +1,28 @@
 #include "volumetric_common.hlsl"
 #include "../ddgi/ddgi_common.hlsl"
 
-#include "../ray_tracing.h"
-#include "../lighting/lighting.h"
-
 #define SUN_SHADOW_RAY_TRACED 0
+
+#if SUN_SHADOW_RAY_TRACED
+#include "../ray_tracing.h"
+#endif
+#include "../lighting/lighting.h"
 
 static const float MIN_TRANSMITTANCE = 0.001;
 
+#ifdef VULKAN
 static Texture2D<float> depth_texture = ResourceDescriptorHeap[depth_tex_id];
 static Texture2D sampling_noise = ResourceDescriptorHeap[sampling_noise_tex_id];
 [[vk::image_format("rgba16f")]]
 static RWTexture2D<float4> ray_scattering_texture = ResourceDescriptorHeap[ray_scattering_tex_id];
 [[vk::image_format("rgba16f")]]
 static RWTexture2D<float4> ray_transmittance_texture = ResourceDescriptorHeap[ray_transmittance_tex_id];
+#else
+#define depth_texture BINDLESS_TEX2D_F1(depth_tex_id)
+#define sampling_noise BINDLESS_TEX2D(sampling_noise_tex_id)
+#define ray_scattering_texture BINDLESS_RWTEX2D_F4(ray_scattering_tex_id)
+#define ray_transmittance_texture BINDLESS_RWTEX2D_F4(ray_transmittance_tex_id)
+#endif
 
 struct MarchSample
 {
@@ -37,7 +46,7 @@ float sampleSunShadow(Light sun, int cascade, float3 shadow_coord)
 {
 	if (shadow_coord.z > 1.0)
 		return 1.0;
-	Texture2DArray shadow_map = ResourceDescriptorHeap[sun.shadow_map_tex_id];
+	Texture2DArray shadow_map = BINDLESS_TEX2D_ARRAY(sun.shadow_map_tex_id);
 	return shadow_map.SampleCmpLevelZero(shadow_clamp_sampler, float3(shadow_coord.xy, cascade), shadow_coord.z);
 }
 
@@ -115,8 +124,9 @@ struct LocalVolumetric
 	uint noise_tex_id;
 	uint pad;
 };
+BINDLESS_SB_DECL(LocalVolumetric, 45)
 
-static StructuredBuffer<LocalVolumetric> local_volumetrics = ResourceDescriptorHeap[local_volumetrics_buffer_id];
+#define local_volumetrics BINDLESS_SB(LocalVolumetric, local_volumetrics_buffer_id)
 
 // Distances of the start of first local volume and the end of last volume
 float2 getVolumesRange(float3 view_dir)
@@ -179,7 +189,7 @@ float getNoise(float3 position, uint tex_id, float3 speed, float size, float min
 	if (fade >= 1.0)
 		return mean;
 
-	Texture3D<float> noise_texture = ResourceDescriptorHeap[NonUniformResourceIndex(tex_id)];
+	Texture3D<float> noise_texture = BINDLESS_TEX3D_F1(tex_id);
 	float3 uvw = (position - speed * time) / size;
 	float noise = noise_texture.SampleLevel(linear_wrap_sampler, uvw, 0);
 
@@ -234,7 +244,7 @@ float3 getSkyAmbientRadiance()
 	if (sky_irradiance_tex_id == 0)
 		return 0.0;
 
-	TextureCube irradiance_tex = ResourceDescriptorHeap[sky_irradiance_tex_id];
+	TextureCube irradiance_tex = BINDLESS_TEXCUBE(sky_irradiance_tex_id);
 	float3 irradiance = irradiance_tex.SampleLevel(linear_wrap_sampler, float3(0, 1, 0), 0).rgb + irradiance_tex.SampleLevel(linear_wrap_sampler, float3(0, -1, 0), 0).rgb;
 	return irradiance * sky_intensity / (2.0 * PI);
 }
@@ -388,7 +398,7 @@ void CSGatherHalf(uint3 ray : SV_DispatchThreadID)
 	if (any(ray.xy * 2 >= reconstruct_resolution))
 		return;
 
-	Texture2D<float2> ray_coords = ResourceDescriptorHeap[ray_coords_tex_id];
+	Texture2D<float2> ray_coords = BINDLESS_TEX2D_F2(ray_coords_tex_id);
 	float2 ray_coord = ray_coords.Load(int3(ray.xy, 0));
 	int2 pixel = getInterleavedPixel2x2(ray.xy, uint(ray_coord.x));
 	float2 uv = (pixel + 0.5) / reconstruct_resolution;

@@ -284,7 +284,7 @@ PSOutput PSMain(VSInput input)
 		case 20:
 		if (volumetric_ray_coords_tex_id != 0)
 		{
-			Texture2D<float2> ray_coords = ResourceDescriptorHeap[volumetric_ray_coords_tex_id];
+			Texture2D<float2> ray_coords = BINDLESS_TEX2D_F2(volumetric_ray_coords_tex_id);
 			uint2 size;
 			ray_coords.GetDimensions(size.x, size.y);
 			uint2 ray = uv * size;

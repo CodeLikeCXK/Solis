@@ -48,7 +48,7 @@ SurfaceHit TraceSurface(RaytracingAccelerationStructure tlas, RayDesc ray)
 	ray_query.TraceRayInline(tlas, RAY_FLAG_NONE, RAY_TRACING_MASK_OPAQUE, ray);
 	while (ray_query.Proceed())
 	{
-		if (!isAlphaClipped(ray_query.CandidateInstanceID(), ray_query.CandidatePrimitiveIndex(), ray_query.CandidateTriangleBarycentrics()))
+		if (!isAlphaClipped(ray_query.CandidateInstanceID(), ray_query.CandidateGeometryIndex(), ray_query.CandidatePrimitiveIndex(), ray_query.CandidateTriangleBarycentrics()))
 			ray_query.CommitNonOpaqueTriangleHit();
 	}
 	
@@ -59,7 +59,7 @@ SurfaceHit TraceSurface(RaytracingAccelerationStructure tlas, RayDesc ray)
 	{
 		Instance instance = getInstance(ray_query.CommittedInstanceID());
 		Mesh mesh = getMesh(instance.mesh_id);
-		VertexData vertex = GetVertexData(mesh, ray_query.CommittedPrimitiveIndex(), ray_query.CommittedTriangleBarycentrics());
+		VertexData vertex = GetVertexData(mesh, ray_query.CommittedGeometryIndex(), ray_query.CommittedPrimitiveIndex(), ray_query.CommittedTriangleBarycentrics());
 		
 		float facing_sign = ray_query.CommittedTriangleFrontFace() ? 1.0 : -1.0;
 		float3 geometry_normal = facing_sign * transformNormalToWorld(vertex.geometry_normal, instance.iworld_transform);
@@ -139,7 +139,7 @@ void ApplyDecals(RaytracingAccelerationStructure tlas, inout SurfaceProperties s
 	{
 		Instance instance = getInstance(ray_query.CandidateInstanceID());
 		Material material = getMaterial(instance.material_id);
-		float2 uv = getTriangleUV(getMesh(instance.mesh_id), ray_query.CandidatePrimitiveIndex(), ray_query.CandidateTriangleBarycentrics());
+		float2 uv = GetVertexData(getMesh(instance.mesh_id), ray_query.CandidateGeometryIndex(), ray_query.CandidatePrimitiveIndex(), ray_query.CandidateTriangleBarycentrics()).uv;
 
 		float4 albedo = material.albedo;
 		if (material.albedo_tex_id > 0)

@@ -4,9 +4,9 @@
 #include "DX12Utils.h"
 #include "Utils/Math.h"
 
-static void build_acceleration_structure(const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC &build_desc)
+static void build_acceleration_structure(RHICommandList *rhi_cmd_list, const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC &build_desc)
 {
-	ID3D12GraphicsCommandList6 *cmd_list = ((DX12CommandList *)gDynamicRHI->getUploadCmdList())->cmd_list.Get();
+	ID3D12GraphicsCommandList6 *cmd_list = ((DX12CommandList *)rhi_cmd_list)->cmd_list.Get();
 
 	D3D12_RESOURCE_BARRIER barrier{};
 	barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
@@ -20,7 +20,7 @@ static void build_acceleration_structure(const D3D12_BUILD_RAYTRACING_ACCELERATI
 	cmd_list->ResourceBarrier(1, &barrier);
 }
 
-void DX12BottomLevelAccelerationStructure::build(const eastl::vector<RayTracingGeometry> &geometries)
+void DX12BottomLevelAccelerationStructure::build(RHICommandList *cmd_list, const eastl::vector<RayTracingGeometry> &geometries)
 {
 	if (geometries.empty()) return;
 	eastl::vector<D3D12_RAYTRACING_GEOMETRY_DESC> geometries_desc;
@@ -74,7 +74,7 @@ void DX12BottomLevelAccelerationStructure::build(const eastl::vector<RayTracingG
 	build_desc.ScratchAccelerationStructureData = scratch_buffer->getGPUAddress();
 	build_desc.DestAccelerationStructureData = buffer->getGPUAddress();
 
-	build_acceleration_structure(build_desc);
+	build_acceleration_structure(cmd_list, build_desc);
 }
 
 DX12TopLevelAccelerationStructure::~DX12TopLevelAccelerationStructure()
@@ -189,5 +189,5 @@ void DX12TopLevelAccelerationStructure::build(const eastl::vector<RayTracingInst
 	build_desc.ScratchAccelerationStructureData = scratch_buffer->getGPUAddress();
 	build_desc.DestAccelerationStructureData = buffer->getGPUAddress();
 
-	build_acceleration_structure(build_desc);
+	build_acceleration_structure(gDynamicRHI->getUploadCmdList(), build_desc);
 }

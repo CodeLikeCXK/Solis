@@ -108,7 +108,7 @@ void CS_TraceRays(uint3 dispatch_thread_id : SV_DispatchThreadID)
 	Material material = getMaterial(instance.material_id);
 
 	Mesh mesh = getMesh(instance.mesh_id);
-	VertexData vertex = GetVertexData(mesh, ray_query.CommittedPrimitiveIndex(), ray_query.CommittedTriangleBarycentrics());
+	VertexData vertex = GetVertexData(mesh, ray_query.CommittedGeometryIndex(), ray_query.CommittedPrimitiveIndex(), ray_query.CommittedTriangleBarycentrics());
 	float3 albedo = material.albedo.rgb;
 	if (material.albedo_tex_id > 0)
 		albedo *= SampleTextureLevel(material.albedo_tex_id, vertex.uv, 0).rgb;

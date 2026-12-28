@@ -41,7 +41,7 @@ float traceOcclusionRay(RaytracingAccelerationStructure tlas, float3 origin, flo
 	ray_query.TraceRayInline(tlas, RAY_FLAG_NONE, RAY_TRACING_MASK_SHADOW, ray);
 	while (ray_query.Proceed())
 	{
-		if (!isAlphaClipped(ray_query.CandidateInstanceID(), ray_query.CandidatePrimitiveIndex(), ray_query.CandidateTriangleBarycentrics()))
+		if (!isAlphaClipped(ray_query.CandidateInstanceID(), ray_query.CandidateGeometryIndex(), ray_query.CandidatePrimitiveIndex(), ray_query.CandidateTriangleBarycentrics()))
 			ray_query.CommitNonOpaqueTriangleHit();
 	}
 
@@ -85,7 +85,7 @@ void CSMain(uint2 pixel : SV_DispatchThreadID)
 		#else
 			// FAST noise for the 5x5 box filter
 			uint2 noise_offset = R2(i) * 128;
-			float3 dir_tangent = SampleCosineHemisphere(sampleFastNoise(sampling_noise, pixel + noise_offset, TEMPORAL));
+			float3 dir_tangent = SampleCosineHemisphere(sampleFastNoiseFloat2(sampling_noise, pixel + noise_offset, TEMPORAL));
 		#endif
 		float3 dir = TangentToWorld(dir_tangent, tangent, bitangent, normal);
 		float occluded = traceOcclusionRay(tlas, position + (normal + dir) * bias, dir);

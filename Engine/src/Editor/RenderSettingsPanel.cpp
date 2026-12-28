@@ -225,6 +225,7 @@ void RenderSettingsPanel::renderImGui(EditorContext &context)
 			UI::drawStruct(GFXOPTIONS(lighting));
 			ImGui::EndDisabled();
 			UI::drawStruct(GFXOPTIONS(sky));
+			UI::drawStruct(GFXOPTIONS(volumetric));
 			UI::drawStruct(GFXOPTIONS(shadows));
 			UI::drawStruct(GFXOPTIONS(ddgi));
 			if (scene_renderer)

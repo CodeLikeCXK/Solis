@@ -1,5 +1,5 @@
 #pragma once
-#include "../bindless.h"
+#include "../meshlet.h"
 #include "culling.h"
 
 #define lod_groups_buffer BINDLESS_BAB(global_meshlets_lod_groups_buffer_id)

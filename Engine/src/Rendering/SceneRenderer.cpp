@@ -48,7 +48,7 @@ void SceneRenderer::setScene(Ref<Scene> scene)
 	this->scene = scene;
 	if (engine_ray_tracing)
 	{
-		rt_scene = new RayTracingScene();
+		rt_scene = new RayTracingScene(geometry_streaming);
 	} else
 	{
 		rt_scene = nullptr;
@@ -150,6 +150,7 @@ void SceneRenderer::refresh_meshes(entt::entity entity_id, MeshRendererComponent
 			mesh_gpu.meshlet_lod_groups_offset = mesh_global.lod_groups_offset;
 			mesh_gpu.page_table_offset = geometry_streaming.getMeshPageTableOffset(mesh);
 			mesh_gpu.lod_nodes_offset = mesh_global.lod_nodes_offset;
+			mesh_gpu.root_page_address = geometry_streaming.getRootPageOffset(mesh);
 		}
 		mesh_gpu.root_group_offset = mesh->meshlet_data ? mesh->meshlet_data->meshlet_root_group_local_offset : 0;
 		mesh_gpu.attribute_flags = mesh->attribute_flags;
@@ -374,6 +375,8 @@ void SceneRenderer::render(Camera *camera, RHITextureRef result_texture, const V
 	instances_table.upload(frame_graph);
 	meshes_table.upload(frame_graph);
 	gUploadManager->flush(frame_graph);
+	if (rt_scene)
+		rt_scene->addMeshletBlasPasses(frame_graph);
 
 	if (render_first_frame)
 	{
@@ -458,6 +461,9 @@ void SceneRenderer::render_deferred(Camera *camera, FrameGraph &frame_graph)
 		// Forward
 		if (GFXOPTIONS(sky).enabled)
 			sky_renderer.addCompositePasses(frame_graph);
+
+		if (GFXOPTIONS(volumetric).enabled)
+			volumetric_renderer.addPasses(frame_graph, sun_light_index);
 	}
 
 	// Render post process (render resolution posts -> upscale -> outpu resolution posts)
@@ -727,7 +733,7 @@ void SceneRenderer::update(Camera *camera)
 
 		geometry_streaming.update();
 
-		if (engine_ray_tracing && rt_scene)
+		if (rt_scene)
 			rt_scene->update();
 
 		if (render_meshlets_bvh_visualize)

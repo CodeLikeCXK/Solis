@@ -1,7 +1,5 @@
-#include "common.h"
-#include "bindless.h"
-#include "gpu_driven/culling.h"
-#include "meshlet_vertex.h"
+#include "meshlet_draw.h"
+#include "vertex_fetch.h"
 
 #define VISUALIZE_TRIANGLES 0
 #define VISUALIZE_MESHLETS 0
@@ -79,7 +77,7 @@ void MSMainMeshlet(uint group_index : SV_GroupIndex, uint group_id : SV_GroupID,
 
 	for (uint i = group_index; i < vertex_count; i += 32)
 	{
-		RawVertexData raw_vertex = loadMeshletVertex(i, draw);
+		RawVertexData raw_vertex = loadMeshletVertex(i, draw.meshlet, draw.mesh, draw.vertices_address);
 		PixelInput vert = transformVertex(raw_vertex, draw.instance, draw.mesh.attribute_flags);
 		#if VISUALIZE_TRIANGLES
 			vert.meshlet_id = draw.meshlet.vertex_location + i;
@@ -95,7 +93,7 @@ void MSMainMeshlet(uint group_index : SV_GroupIndex, uint group_id : SV_GroupID,
 	}
 
 	for (uint j = group_index; j < triangle_count; j += 32)
-		indices[j] = loadMeshletTriangle(j, draw);
+		indices[j] = loadMeshletTriangle(j, draw.triangles_address);
 }
 
 PixelInput VSMainMeshlet(MeshletVertexInput IN)
@@ -108,9 +106,9 @@ PixelInput VSMainMeshlet(MeshletVertexInput IN)
 		return o;
 	}
 
-	uint local_vertex_id = loadMeshletIndex(IN.vertex_id, draw);
+	uint local_vertex_id = loadMeshletIndex(IN.vertex_id, draw.triangles_address);
 
-	RawVertexData raw_vertex = loadMeshletVertex(local_vertex_id, draw);
+	RawVertexData raw_vertex = loadMeshletVertex(local_vertex_id, draw.meshlet, draw.mesh, draw.vertices_address);
 	PixelInput output = transformVertex(raw_vertex, draw.instance, draw.mesh.attribute_flags);
 
 	#if VISUALIZE_TRIANGLES
@@ -203,7 +201,7 @@ PixelOutput PSMain(PixelInput IN, bool is_front_face : SV_IsFrontFace)
 	output.emissive = float4(emissive, 1.0);
 
 	float2 current_uv = (IN.position.xy + jitter) / render_resolution.xy;
-	float2 old_uv = (IN.old_clip_position.xy / IN.old_clip_position.w) * float2(0.5, -0.5) + 0.5;
+	float2 old_uv = getClipUV(IN.old_clip_position);
 	output.motion_vectors = old_uv - current_uv;
 	#if VISUALIZE_TRIANGLES || VISUALIZE_MESHLETS || VISUALIZE_MESHLETS_GROUPS
 		output.color = float4(colorHash(IN.meshlet_id), 1);

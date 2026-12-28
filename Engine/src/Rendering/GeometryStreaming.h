@@ -16,6 +16,8 @@ public:
 	void addReadbackPass(FrameGraph &frame_graph);
 
 	uint32_t getMeshPageTableOffset(Engine::Mesh *mesh) const { return registered_meshes.at(mesh).page_table_offset; }
+	uint64_t getRootPageOffset(Engine::Mesh *mesh) const { return registered_meshes.at(mesh).root_page_offset; }
+	const uint8_t *getRootPageFileData(Engine::Mesh *mesh) const { return registered_meshes.at(mesh).file_view.pages_data + mesh->meshlet_data->pages[0].file_offset; }
 
 	struct Stats
 	{

@@ -34,6 +34,16 @@ uint divideRoundUp(uint numerator, uint denominator)
 	return (numerator + denominator - 1) / denominator;
 }
 
+float min3(float3 value)
+{
+	return min(value.x, min(value.y, value.z));
+}
+
+float max3(float3 value)
+{
+	return max(value.x, max(value.y, value.z));
+}
+
 struct TraversalItem
 {
 	uint instance_id;
@@ -250,93 +260,13 @@ struct Mesh
 	uint root_group_offset; // local lod_nodes index of the root node
 	uint lod_nodes_offset; // offset in global lod_nodes buffer
 	float position_scale; // quantized positions scaler
+	uint root_page_address;
 };
 BINDLESS_SB_DECL(Mesh, 34)
 
 #define MESH_ATTR_TANGENT (1u << 1)
 #define MESH_ATTR_UV (1u << 2)
 #define MESH_FLAG_MESHLET 0x1
-
-struct LODGroup
-{
-	float3 center;
-	float radius;
-	float error;
-	
-	uint meshlets_location;
-	uint page_count; // the group may continue in the next pages
-	uint meshlet_count;
-};
-
-struct LodNode
-{
-	float3 center;
-	float radius;
-	float error;
-
-	uint group_index; // LODGroup index
-	uint first_child; // local lod_nodes offset of first child
-	uint child_count; // 0 for leaf
-	uint meshlet_count; // meshlet count for its LODGroup
-};
-
-#define MOST_DETAILED_CLUSTER_GROUP_ID 0xFFFFFFFFu
-#define MAX_STREAMING_REQUESTS 1024
-struct Meshlet
-{
-	float3 bound_min;
-	float3 bound_extent;
-
-	uint group_id;
-	uint refined_group_id; // group id of more detailed cluster group (with more triangles)
-
-	// Location have page_id in it and offset inside page, so it needs to be unpacked
-	uint vertex_location;
-	uint triangle_location;
-
-	uint packed_counts; // vertex_count (8) + triangle_count(8) + position_bits (4 + 4 + 4)
-
-	uint getVertexCount()
-	{
-		return packed_counts & 0xFF;
-	}
-
-	uint getTriangleCount()
-	{
-		return (packed_counts >> 8) & 0xFF;
-	}
-
-	uint3 getPositionBits()
-	{
-		return uint3((packed_counts >> 16) & 0xF, (packed_counts >> 20) & 0xF, (packed_counts >> 24) & 0xF) + 1;
-	}
-
-	bool isMostDetailed()
-	{
-		return refined_group_id == MOST_DETAILED_CLUSTER_GROUP_ID;
-	}
-};
-
-#define MESHLET_PAGE_SIZE_BITS 17
-#define MESHLET_PAGE_SIZE (1u << MESHLET_PAGE_SIZE_BITS) // 128 KB
-#define MESHLET_PAGE_NOT_RESIDENT 0xFFFFFFFFu
-
-// Location of meshlet data: page << MESHLET_PAGE_SIZE_BITS | byte offset in the page
-uint unpackLocationPage(uint location)
-{
-	return location >> MESHLET_PAGE_SIZE_BITS;
-}
-
-uint unpackLocationOffset(uint location)
-{
-	return location & (MESHLET_PAGE_SIZE - 1);
-}
-
-uint getPageAddress(ByteAddressBuffer page_table, uint page_table_offset, uint location)
-{
-	uint page_start_address = page_table.Load((page_table_offset + unpackLocationPage(location)) * 4);
-	return page_start_address + unpackLocationOffset(location);
-}
 
 Material getMaterial(uint index)
 {
@@ -465,47 +395,6 @@ float3 unpackGBufferNormal(float3 packed_normal)
 	return octDecode(float2(oct) / OCT12_SCALE - 1.0);
 }
 
-struct VertexData
-{
-	float3 position;
-	float3 normal; // Smoothed barycentric normal from model. Used for lighting
-	float3 geometry_normal; // Real calculated geometry normal. Used for biasing
-	float4 tangent; // xyz = direction, w = bitangent sign
-	float2 uv;
-};
-
-VertexData GetVertexData(Mesh mesh, uint primitive_id, float2 bary)
-{
-	uint index_0 = GetMeshVertexData<uint>(global_index_buffer_id, 0, mesh.index_offset + 3 * primitive_id, sizeof(uint));
-	uint index_1 = GetMeshVertexData<uint>(global_index_buffer_id, 0, mesh.index_offset + 3 * primitive_id + 1, sizeof(uint));
-	uint index_2 = GetMeshVertexData<uint>(global_index_buffer_id, 0, mesh.index_offset + 3 * primitive_id + 2, sizeof(uint));
-
-	float3 pos_1 = GetMeshVertexData<float3>(mesh.vertex_buffer_id, mesh.positions_offset, index_0, mesh.vertex_stride);
-	float3 pos_2 = GetMeshVertexData<float3>(mesh.vertex_buffer_id, mesh.positions_offset, index_1, mesh.vertex_stride);
-	float3 pos_3 = GetMeshVertexData<float3>(mesh.vertex_buffer_id, mesh.positions_offset, index_2, mesh.vertex_stride);
-
-	float3 normal_1 = GetMeshVertexData<float3>(mesh.vertex_buffer_id, mesh.normals_offset, index_0, mesh.vertex_stride);
-	float3 normal_2 = GetMeshVertexData<float3>(mesh.vertex_buffer_id, mesh.normals_offset, index_1, mesh.vertex_stride);
-	float3 normal_3 = GetMeshVertexData<float3>(mesh.vertex_buffer_id, mesh.normals_offset, index_2, mesh.vertex_stride);
-
-	float2 uv_1 = GetMeshVertexData<float2>(mesh.vertex_buffer_id, mesh.uvs_offset, index_0, mesh.vertex_stride);
-	float2 uv_2 = GetMeshVertexData<float2>(mesh.vertex_buffer_id, mesh.uvs_offset, index_1, mesh.vertex_stride);
-	float2 uv_3 = GetMeshVertexData<float2>(mesh.vertex_buffer_id, mesh.uvs_offset, index_2, mesh.vertex_stride);
-
-	VertexData vertex;
-	vertex.position = Interpolate(pos_1, pos_2, pos_3, bary);
-	vertex.normal = Interpolate(normal_1, normal_2, normal_3, bary);
-	vertex.geometry_normal = normalize(cross(pos_2 - pos_1, pos_3 - pos_1));
-	vertex.uv = Interpolate(uv_1, uv_2, uv_3, bary);
-
-	float3 tangent_1 = GetMeshVertexData<float3>(mesh.vertex_buffer_id, mesh.tangents_offset, index_0, mesh.vertex_stride);
-	float3 tangent_2 = GetMeshVertexData<float3>(mesh.vertex_buffer_id, mesh.tangents_offset, index_1, mesh.vertex_stride);
-	float3 tangent_3 = GetMeshVertexData<float3>(mesh.vertex_buffer_id, mesh.tangents_offset, index_2, mesh.vertex_stride);
-	float tangent_sign = GetMeshVertexData<float>(mesh.vertex_buffer_id, mesh.tangents_offset + 12, index_0, mesh.vertex_stride);
-	vertex.tangent = float4(Interpolate(tangent_1, tangent_2, tangent_3, bary), tangent_sign);
-	return vertex;
-}
-
 struct GpuLine {
 	float4 position;
 	float3 color;
@@ -563,6 +452,16 @@ void addBoundBox(float3 min, float3 max, float3 color)
 
 	addLine(float3(min.x, min.y, max.z), float3(max.x, min.y, max.z), color);
 	addLine(float3(min.x, min.y, max.z), float3(min.x, max.y, max.z), color);
+}
+
+float2 getClipUV(float4 clip_position)
+{
+	return clip_position.xy / clip_position.w * float2(0.5, -0.5) + 0.5;
+}
+
+float2 getScreenUV(float4x4 projection_matrix, float3 position)
+{
+	return getClipUV(mul(projection_matrix, float4(position, 1.0)));
 }
 
 // Convert viewport coordinates to view space position
@@ -723,3 +622,139 @@ float4 LinearToSRGB(float4 l) {
 	return float4(LinearToSRGB(l.rgb), l.a);
 }
 #endif
+
+// Weights of the texels at offsets (0, 0), (1, 0), (0, 1), (1, 1)
+float4 getBilinearWeights(float2 fraction)
+{
+	return float4(
+		(1 - fraction.x) * (1 - fraction.y), fraction.x * (1 - fraction.y),
+		(1 - fraction.x) * fraction.y, fraction.x * fraction.y
+	);
+}
+
+struct CatmullRomSamples
+{
+	float2 position[5];
+	float w[5];
+};
+
+// Reference: https://advances.realtimerendering.com/s2016/Filmic%20SMAA%20v7.pptx
+CatmullRomSamples getCatmullRomSamples(float2 position)
+{
+	float2 texel_center = floor(position - 0.5) + 0.5;
+	float2 f = position - texel_center;
+
+	float2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+	float2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+	float2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+	float2 w3 = f * f * (-0.5 + 0.5 * f);
+	float2 w12 = w1 + w2;
+
+	float2 position0 = texel_center - 1.0;
+	float2 position3 = texel_center + 2.0;
+	float2 position12 = texel_center + w2 / w12;
+
+	CatmullRomSamples samples;
+	samples.position[0] = float2(position12.x, position0.y);
+	samples.w[0] = w12.x * w0.y;
+
+	samples.position[1] = float2(position0.x, position12.y);
+	samples.w[1] = w0.x * w12.y;
+	samples.position[2] = float2(position12.x, position12.y);
+	samples.w[2] = w12.x * w12.y;
+	samples.position[3] = float2(position3.x, position12.y);
+	samples.w[3] = w3.x * w12.y;
+
+	samples.position[4] = float2(position12.x, position3.y);
+	samples.w[4] = w12.x * w3.y;
+	return samples;
+}
+
+// FAST noise is 128x128 with flipbook on Y
+float2 sampleFastNoiseFloat2(Texture2D noise, uint2 pixel, bool temporal)
+{
+	uint2 noise_pixel = pixel & 127;
+	if (temporal)
+		 noise_pixel.y += (frame & 31) * 128;
+	return noise[noise_pixel].xy;
+}
+
+float sampleFastNoiseFloat(Texture2D noise, uint2 pixel)
+{
+	return noise[pixel & 127].r;
+}
+
+// Interleaving
+
+uint getCheckerboard(uint2 pixel)
+{
+	return (pixel.x + pixel.y) % 2;
+}
+
+// Which pixel of a 2x2 block to process this frame
+uint getInterleavedIndex2x2(uint2 block)
+{
+	return (frame + getCheckerboard(block)) % 4;
+}
+
+static const int2 INTERLEAVED_OFFSETS_2X2[4] = {int2(0, 0), int2(1, 0), int2(1, 1), int2(0, 1)};
+
+int2 getInterleavedPixel2x2(uint2 block, uint index)
+{
+	return int2(block) * 2 + INTERLEAVED_OFFSETS_2X2[index];
+}
+
+// Similarity
+
+bool isSimilarDepth(float depth, float reference_depth, float tolerance)
+{
+	return abs(depth - reference_depth) < tolerance * reference_depth;
+}
+
+float getPlaneWeight(float3 position, float3 normal, float3 sample_position, float tolerance)
+{
+	float plane_distance = abs(dot(sample_position - position, normal));
+	return saturate(1.0 - plane_distance / (tolerance * length(position)));
+}
+
+float getNormalWeight(float3 normal, float3 sample_normal)
+{
+	float cos_angle = saturate(dot(normal, sample_normal));
+	return cos_angle * cos_angle;
+}
+
+// Statistics
+
+// Weighted mean and standard deviation (https://en.wikipedia.org/wiki/Standard_deviation)
+template<typename T>
+struct Moments
+{
+	T sum;
+	T squared_sum;
+	float weight_sum;
+
+	void add(T value, float weight)
+	{
+		sum += value * weight;
+		squared_sum += value * value * weight;
+		weight_sum += weight;
+	}
+
+	T getMean()
+	{
+		return sum / weight_sum;
+	}
+
+	T getStdDev()
+	{
+		T mean = getMean();
+		return sqrt(max(squared_sum / weight_sum - mean * mean, (T)0));
+	}
+
+	T clampToDeviation(T value, float deviation_scale)
+	{
+		T mean = getMean();
+		T window = deviation_scale * getStdDev();
+		return clamp(value, mean - window, mean + window);
+	}
+};

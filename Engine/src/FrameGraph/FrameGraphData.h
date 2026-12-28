@@ -8,6 +8,7 @@
 #define LightsBuffer
 #define OldLightsBuffer
 #define LightIndexMapping
+#define LocalVolumetricsBuffer
 #define MaterialsBuffer
 #define InstancesBuffer
 #define MeshesBuffer
@@ -57,6 +58,7 @@
 #define AmbientOcclusionNormal
 #define AmbientOcclusionNoisy
 #define AmbientOcclusionHistory
+#define OldAmbientOcclusionHistory
 #define AmbientOcclusionFiltered
 #define RTAOAccumulation
 
@@ -74,6 +76,15 @@
 
 #define Sky
 
+#define VolumetricRayLength
+#define VolumetricRayCoords
+#define VolumetricRayScattering
+#define VolumetricRayTransmittance
+#define VolumetricHistoryScattering
+#define VolumetricHistoryTransmittance
+#define OldVolumetricHistoryScattering
+#define OldVolumetricHistoryTransmittance
+
 #define LutBRDF
 
 #define IBLIrradiance
@@ -86,6 +97,7 @@
 #define DDGIDistance
 #define DDGIIrradiance
 #define DDGIMetadata
+#define DDGIMeanRadiance
 #define DDGIRayData
 #define DDGIProbesToUpdate
 

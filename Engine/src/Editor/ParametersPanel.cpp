@@ -214,6 +214,10 @@ bool ParametersPanel::renderImGui(EditorContext &context, DebugRenderer &debug_r
 			UI::drawStruct(camera, field_extensions);
 		});
 
+		drawComponent<LocalVolumetricComponent>(entity, [&](LocalVolumetricComponent &local_volumetric) {
+			UI::drawStruct(local_volumetric, field_extensions);
+		});
+
 		drawComponent<TestComponent>(entity, [&](TestComponent &test) {
 			UI::drawStruct(test, field_extensions);
 		});
@@ -264,7 +268,9 @@ bool ParametersPanel::renderImGui(EditorContext &context, DebugRenderer &debug_r
 					mip_index = 0;
 				UI::sliderInt("Mip", &mip_index, 0, texture->getDescription().mip_levels - 1);
 
-				if (texture)
+				if (texture && texture->is3D())
+					UI::text("Size", "%u x %u x %u", texture->getWidth(mip_index), texture->getHeight(mip_index), texture->getDepth(mip_index));
+				else if (texture)
 					draw_texture_preview(texture, mip_index, -1);
 			}
 
@@ -308,6 +314,8 @@ bool ParametersPanel::renderImGui(EditorContext &context, DebugRenderer &debug_r
 			float length = glm::distance(position, context.editor_camera.getPosition()) * 0.15f;
 			debug_renderer.addArrow(position, position + selected.getLocalDirection(glm::vec3(0, 0, -1)) * length, length * 0.1f, glm::vec3(0, 1, 1), false);
 		}
+		if (selected.hasComponent<LocalVolumetricComponent>())
+			debug_renderer.addBox(glm::vec3(0.5f), selected.getWorldTransformMatrix(), glm::vec3(0, 1, 0));
 	}
 
 	ImGui::End();

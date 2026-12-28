@@ -4,10 +4,13 @@
 #include "RHI/RHIAccelerationStructure.h"
 #include "Rendering/Mesh.h"
 
+class GeometryStreaming;
+class FrameGraph;
+
 class RayTracingScene : public RefCounted
 {
 public:
-	RayTracingScene()
+	RayTracingScene(const GeometryStreaming &geometry_streaming) : geometry_streaming(geometry_streaming)
 	{
 		topLevelAS = gDynamicRHI->createTopLevelAccelerationStructure();
 	}
@@ -18,6 +21,7 @@ public:
 	void setInstanceMask(uint32_t slot, uint8_t instance_mask);
 	void invalidateMesh(Engine::Mesh *mesh);
 	void update();
+	void addMeshletBlasPasses(FrameGraph &frame_graph);
 
 	RHITopLevelAccelerationStructureRef getTopLevelAS() { return topLevelAS; }
 
@@ -34,5 +38,7 @@ private:
 
 	eastl::hash_map<uint32_t, InstanceEntry> instances;
 	eastl::unordered_map<Engine::Mesh *, RHIBottomLevelAccelerationStructureRef> blases;
+	eastl::unordered_set<Engine::Mesh *> pending_meshlet_meshes;
 	RHITopLevelAccelerationStructureRef topLevelAS;
+	const GeometryStreaming &geometry_streaming;
 };

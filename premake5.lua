@@ -9,10 +9,7 @@ workspace "Solis"
 		"Release"
 	}
 
-	flags
-	{
-		"MultiProcessorCompile"
-	}
+	multiprocessorcompile "On"
 
 	filter "platforms:x64"
 		architecture "x64"
@@ -34,7 +31,9 @@ IncludeDir["EASTL"] = "vendor/EASTL/include"
 IncludeDir["GLFW"] = "vendor/GLFW/include"
 IncludeDir["GLM"] = "vendor/glm"
 IncludeDir["Vulkan"] = "%{VULKAN_SDK}/include"
-IncludeDir["DirectX"] = "vendor/directx/include"
+-- Preview version of Agility SDK works only with developer mode
+IS_DEVELOPER_MODE = string.byte(os.getWindowsRegistry("HKLM:SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock\\AllowDevelopmentWithoutDevLicense") or "\0") == 1
+IncludeDir["DirectX"] = IS_DEVELOPER_MODE and "vendor/directx_preview/include" or "vendor/directx/include"
 IncludeDir["SpdLog"] = "vendor/SpdLog/include"
 IncludeDir["Assimp"] = "vendor/Assimp/include"
 IncludeDir["CGLTF"] = "vendor/cgltf"
@@ -242,11 +241,15 @@ project "Engine"
 
 	filter {}
 
+	if IS_DEVELOPER_MODE then
+		defines { "D3D12_PREVIEW_SDK" }
+	end
+
 	filter "files:vendor/rtxdi/**.cpp"
-		flags { "NoPCH" }
+		enablepch "Off"
 
 	filter "files:vendor/nrd/**.cpp"
-		flags { "NoPCH" }
+		enablepch "Off"
 		defines
 		{
 			"NRD_EMBEDS_DXBC_SHADERS=0",
@@ -267,7 +270,7 @@ project "Engine"
 		}
 
 	filter "files:vendor/tinyexr/**.cpp"
-		flags { "NoPCH" }
+		enablepch "Off"
 
 	filter { "system:windows", "platforms:x64" }
 		systemversion "latest"

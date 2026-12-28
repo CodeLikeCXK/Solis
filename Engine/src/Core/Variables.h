@@ -193,6 +193,62 @@ REFLECT_BEGIN(BloomSettings)
 	REFLECT_FIELD(mip_count).range(1.0f, 12.0f).tooltip("More mips = wider effect").EDIT_IF(owner.enabled),
 REFLECT_END()
 
+struct HeightFogSettings
+{
+	float density = 0.01f;
+	glm::vec3 albedo = glm::vec3(0.95f);
+	float anisotropy = 0.7f;
+	float base_height = 0.0f;
+	float falloff = 0.2f;
+};
+
+REFLECT_BEGIN(HeightFogSettings)
+	REFLECT_FIELD(density).range(0.0f, 0.2f).logarithmic().format("%.4f"),
+	REFLECT_FIELD(albedo).color(),
+	REFLECT_FIELD(anisotropy).range(0.0f, 0.95f),
+	REFLECT_FIELD(base_height).range(-50.0f, 200.0f).format("%.1f m"),
+	REFLECT_FIELD(falloff).range(0.0f, 1.0f),
+REFLECT_END()
+
+struct VolumetricNoiseSettings
+{
+	AssetReference texture = AssetReference("assets/textures/noise/perlin_64.dds");
+	float size = 25.0f;
+	float min = 0.2f;
+	float max = 0.8f;
+	glm::vec3 speed = glm::vec3(0.5f, 0.0f, 0.25f);
+};
+
+REFLECT_BEGIN(VolumetricNoiseSettings)
+	REFLECT_FIELD(texture).asset<RHITexture>(),
+	REFLECT_FIELD(size).range(0.5f, 200.0f).logarithmic().format("%.1f"),
+	REFLECT_FIELD(min).range(0.0f, 1.0f),
+	REFLECT_FIELD(max).range(0.0f, 1.0f),
+	REFLECT_FIELD(speed).range(-10.0f, 10.0f),
+REFLECT_END()
+
+struct VolumetricSettings
+{
+	bool enabled = false;
+	HeightFogSettings height_fog;
+	bool noise_enabled = true;
+	VolumetricNoiseSettings noise;
+	float ambient_intensity = 1.0f;
+	float max_distance = 100.0f;
+	bool full_resolution = false;
+};
+
+REFLECT_BEGIN(VolumetricSettings)
+	REFLECT_CATEGORY("Volumetric"),
+	REFLECT_FIELD(enabled).label("Enable Volumetric"),
+	REFLECT_FIELD(height_fog).EDIT_IF(owner.enabled),
+	REFLECT_FIELD(noise_enabled).EDIT_IF(owner.enabled),
+	REFLECT_FIELD(noise).EDIT_IF(owner.enabled && owner.noise_enabled),
+	REFLECT_FIELD(ambient_intensity).range(0.0f, 4.0f).EDIT_IF(owner.enabled),
+	REFLECT_FIELD(max_distance).range(10.0f, 20000.0f).logarithmic().format("%.0f m").EDIT_IF(owner.enabled),
+	REFLECT_FIELD(full_resolution).notSerialized().EDIT_IF(owner.enabled),
+REFLECT_END()
+
 enum RTXDIBiasCorrection
 {
 	BIAS_CORRECTION_OFF = 0,
@@ -521,6 +577,7 @@ struct RenderSettings
 	FilmSettings film;
 	ColorGradingSettings color_grading;
 	BloomSettings bloom;
+	VolumetricSettings volumetric;
 	LightingSettings lighting;
 	AmbientOcclusionSettings ambient_occlusion;
 	ShadowSettings shadows;
@@ -536,6 +593,7 @@ REFLECT_BEGIN(RenderSettings)
 	REFLECT_FIELD(film),
 	REFLECT_FIELD(color_grading),
 	REFLECT_FIELD(bloom),
+	REFLECT_FIELD(volumetric),
 	REFLECT_FIELD(lighting),
 	REFLECT_FIELD(ambient_occlusion),
 	REFLECT_FIELD(shadows),

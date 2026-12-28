@@ -1,6 +1,8 @@
 #pragma once
 #include "RHIBuffer.h"
 
+class RHICommandList;
+
 struct RayTracingGeometry
 {
 	RHIBufferRef vertex_buffer;
@@ -37,7 +39,7 @@ struct RayTracingInstance
 class RHIBottomLevelAccelerationStructure : public RefCounted
 {
 public:
-	virtual void build(const eastl::vector<RayTracingGeometry> &geometries) = 0;
+	virtual void build(RHICommandList *cmd_list, const eastl::vector<RayTracingGeometry> &geometries) = 0;
 };
 
 class RHITopLevelAccelerationStructure : public RefCounted
